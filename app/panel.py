@@ -13,8 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from ozellikler import (KM_CAP, REFERANS_YILI, ham_girdiden, lgbm_girdisi,  # noqa: E402
                         model_ozellikleri)
-from karar import (KRITERLER, YONLER, adaylari_filtrele, ahp_agirliklar,  # noqa: E402
-                   ahp_matris, karar_matrisi, topsis)
+from karar import (ADIL_FARK_DOYUM, KRITERLER, N_MAX, SUPHELI_ESIK, YONLER, aday_konumu,  # noqa: E402
+                   adaylari_filtrele_sayili, ahp_agirliklar, ahp_matris, duyarlilik,
+                   karar_matrisi, topsis)
 
 MODELS = ROOT / "models"
 DATA   = ROOT / "data" / "processed" / "arac_temiz_v3.csv"
@@ -349,18 +350,12 @@ tab0, tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
 # ════════════════════════════════════════════════════════════════════════════
 #  TAB 0 — Hangi İlanı Almalıyım? (AHP + TOPSIS)
 # ════════════════════════════════════════════════════════════════════════════
-KARAR_N_MAX = 20_000
-
-
 @st.cache_data(show_spinner="Adaylar değerlendiriliyor…", max_entries=32)
 def karar_adaylari(_veri, _lgbm, _kategoriler, _ozellikler,
                    butce, markalar, yil_min, yil_max, km_max, yakitlar):
     """(adaylar, filtreye uyan toplam ilan sayısı); adaylar modelin piyasa değeri tahminini (tahmin, TL) içerir."""
-    ad = adaylari_filtrele(_veri, butce, list(markalar), yil_min, yil_max, km_max, list(yakitlar),
-                           n_max=10 ** 12)
-    n_toplam = len(ad)
-    if n_toplam > KARAR_N_MAX:
-        ad = ad.sample(KARAR_N_MAX, random_state=42)  # adaylari_filtrele ile aynı örnekleme
+    ad, n_toplam = adaylari_filtrele_sayili(_veri, butce, list(markalar), yil_min, yil_max,
+                                            km_max, list(yakitlar))
     if ad.empty:
         return ad, n_toplam
     ad = model_ozellikleri(ad)
@@ -369,6 +364,7 @@ def karar_adaylari(_veri, _lgbm, _kategoriler, _ozellikler,
 
 
 def _tl_tam(x): return f"{x:,.0f} TL".replace(",", ".")
+def _binlik(x): return f"{int(x):,}".replace(",", ".")
 
 
 with tab0:
@@ -476,21 +472,49 @@ with tab0:
 
                 st.markdown(f"##### 3 · Önerilen ilan  <small>({len(kdf):,} aday içinden)</small>"
                             .replace(",", "."), unsafe_allow_html=True)
-                if n_toplam > KARAR_N_MAX:
+                if n_toplam > N_MAX:
                     st.caption(f"Filtreye uyan {n_toplam:,} ilan vardı; hesaplama için rastgele "
-                               f"{KARAR_N_MAX:,} ilan örneklendi.".replace(",", "."))
+                               f"{N_MAX:,} ilan örneklendi.".replace(",", "."))
+                elenen = len(adaylar) - len(kdf)
+                if elenen > 0:
+                    st.caption(f"{_binlik(elenen)} ilan, fiyatı tahmini piyasa değerinin çok altında olduğu "
+                               f"için elendi (eşik: %{SUPHELI_ESIK * 100:.0f}; muhtemel hatalı fiyat ya da "
+                               "dolandırıcılık).")
+                st.caption(f"Piyasa değerinin altında olmak en fazla %{ADIL_FARK_DOYUM * 100:.0f} seviyesine kadar puan "
+                           "getirir (doyum noktası); bunun üstündeki ilanlar tabloda ⚠ ile işaretlenir.")
                 metric_row([
                     {"label": "En iyi ilan", "value": f"{arac_adi(en)} ({int(en['year'])})"},
                     {"label": "İlan fiyatı", "value": _tl_tam(en["price"]),
                      "delta": f"{int(en['km']):,} km · {en['city']}".replace(",", "."),
                      "delta_color": "off"},
                     {"label": "Tahmini piyasa değeri", "value": tl(en["tahmin"]),
-                     "delta": f"{en['adil_fark'] * 100:+.0f}% adil fark", "delta_color": "off"},
+                     "delta": f"{en['adil_fark'] * 100:+.0f}% adil fark"
+                              + (" · ⚠ kontrol et" if en["adil_fark"] > ADIL_FARK_DOYUM else ""),
+                     "delta_color": "off"},
                     {"label": "TOPSIS skoru", "value": f"{en['skor']:.3f}",
                      "tooltip": "1'e yaklaştıkça ideal ilana yakın"},
                 ])
 
                 st.caption("Piyasa değerinin çok altındaki ilanları satın almadan önce ayrıca kontrol edin.")
+
+                # Neden bu ilan? — her kriterde en iyi ilanın adaylar arasındaki yeri
+                konum = aday_konumu(X, ilk[0], YONLER)
+                af = en["adil_fark"] * 100
+                af_metin = (f"piyasa değerinin %{abs(af):.0f} {'altında' if af >= 0 else 'üstünde'}")
+                aciklama = {
+                    "Fiyat": (f"{_tl_tam(en['price'])}", "daha ucuz"),
+                    "Km": (f"{int(en['km']):,} km".replace(",", "."), "daha az km'li"),
+                    "Yaş": (f"{int(en['yas'])} yaşında", "daha yeni"),
+                    "Adil fiyat farkı": (af_metin, "daha avantajlı"),
+                }
+                satirlar = []
+                for k in np.argsort(-w, kind="stable"):
+                    ad = KRITERLER[k]
+                    deger, kiyas = aciklama[ad]
+                    satirlar.append(f"- **{ad}** (ağırlık %{w[k] * 100:.0f}): {deger} · "
+                                    f"adayların %{konum[k] * 100:.0f} kadarından {kiyas}")
+                st.markdown("**Neden bu ilan?** Önceliklerine göre (en önemliden başlayarak):\n"
+                            + "\n".join(satirlar))
 
                 top = kdf.iloc[ilk].copy()
                 top["Araç"] = [arac_adi(r) for _, r in top.iterrows()]
@@ -499,6 +523,7 @@ with tab0:
                     "Şehir": top["city"], "Fiyat": top["price"].map(_tl_tam),
                     "Piyasa değeri": top["tahmin"].map(tl),
                     "Adil fark %": (top["adil_fark"] * 100).round(1), "Skor": top["skor"].round(3),
+                    "Not": np.where(top["adil_fark"] > ADIL_FARK_DOYUM, "⚠ kontrol et", ""),
                 })
                 tablo.index = range(1, len(tablo) + 1)
                 st.dataframe(tablo, use_container_width=True)
@@ -516,7 +541,30 @@ with tab0:
                 )
                 st.altair_chart(sk_chart, use_container_width=True)
 
-                # ── 4) Yöntem adımları ──────────────────────────────────────
+                # ── Duyarlılık analizi ──────────────────────────────────────
+                st.markdown("##### 4 · Sonuç ne kadar sağlam? (duyarlılık analizi)")
+                st.caption("Her kriterin ağırlığı %10 ve %20 artırılıp azaltıldı (diğerleri oranları "
+                           "korunarak yeniden dağıtıldı) ve TOPSIS her senaryo için yeniden çalıştırıldı.")
+                dy = duyarlilik(X, w, YONLER)
+                ayni = int(dy["En iyi aynı"].sum())
+                if ayni == len(dy):
+                    st.success(f"Önerilen ilan {len(dy)} senaryonun hepsinde birinci kaldı: "
+                               "karar, ağırlıklardaki küçük değişikliklere karşı sağlam.")
+                else:
+                    hassas = dy.loc[~dy["En iyi aynı"], "Kriter"].unique()
+                    st.info(f"Önerilen ilan {len(dy)} senaryonun {ayni} tanesinde birinci kaldı. "
+                            f"Sonuç en çok şu kriterin ağırlığına duyarlı: {', '.join(hassas)}. "
+                            "Bu kriterdeki tercihinden emin değilsen ilk sıradaki birkaç ilanı birlikte değerlendir.")
+                dy_tablo = dy.assign(
+                    Senaryo=[f"{o:+.0%}" for o in dy["Değişim"]],
+                    Sonuç=[("✓ aynı" if a else "✗ değişti") + f" · ilk 3'te {o}/3 ortak"
+                           for a, o in zip(dy["En iyi aynı"], dy["İlk 3 ortak"])],
+                ).pivot(index="Kriter", columns="Senaryo", values="Sonuç")
+                dy_tablo = dy_tablo.reindex(index=KRITERLER,
+                                            columns=[f"{o:+.0%}" for o in (-0.2, -0.1, 0.1, 0.2)])
+                st.dataframe(dy_tablo, use_container_width=True)
+
+                # ── Yöntem adımları ─────────────────────────────────────────
                 with st.expander("Yöntem adımları (AHP + TOPSIS hesabı)"):
                     st.markdown("**1) İkili karşılaştırma matrisi (AHP, Saaty 1/9–9)**")
                     st.dataframe(pd.DataFrame(A, index=KRITERLER, columns=KRITERLER).round(3),
@@ -532,9 +580,10 @@ with tab0:
                                  use_container_width=True)
                     st.markdown("**4) Normalize matris (vektör normu) ve ağırlıklı normalize matris**")
                     st.caption("Normalize: r_ij = x_ij / √(Σ x_ij²) · Ağırlıklı: v_ij = w_j · r_ij")
-                    st.caption(f"Kare toplamları ve karekök, tüm {len(kdf):,} aday ilan üzerinden alınır "
-                               "(aşağıdaki tablolar yalnızca ilk 10 satırı gösterir).".replace(",", "."))
-                    st.dataframe(pd.DataFrame([t["norm"]], index=[f"√Σx² (tüm {len(kdf)} aday)"],
+                    st.caption(f"Kare toplamları ve karekök, tüm {_binlik(len(kdf))} aday ilan üzerinden "
+                               "alınır (aşağıdaki tablolar yalnızca ilk 10 satırı gösterir). Adil fiyat "
+                               f"farkı karar matrisinde en fazla %{ADIL_FARK_DOYUM * 100:.0f} olacak şekilde kırpılmıştır (doyum).")
+                    st.dataframe(pd.DataFrame([t["norm"]], index=[f"√Σx² (tüm {_binlik(len(kdf))} aday)"],
                                               columns=KRITERLER).round(3), use_container_width=True)
                     n1, n2 = st.columns(2)
                     with n1:

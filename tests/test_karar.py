@@ -2,7 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from karar import adaylari_filtrele, ahp_agirliklar, ahp_matris, karar_matrisi, topsis
+from karar import (ADIL_FARK_DOYUM, SUPHELI_ESIK, aday_konumu, adaylari_filtrele, adaylari_filtrele_sayili,
+                   agirlik_kaydir, ahp_agirliklar, ahp_matris, duyarlilik, karar_matrisi, topsis)
 
 
 def test_esit_karsilastirma_esit_agirlik():
@@ -89,3 +90,64 @@ def test_topsis_sutun_normu_tum_adaylar_uzerinden():
     t = topsis([[3, 0], [0, 0], [4, 0]], [0.5, 0.5], [1, 1])
     assert np.allclose(t["norm"], [5.0, 1.0])
     assert np.allclose(t["normalize"][:, 0], [0.6, 0.0, 0.8])
+
+
+def test_supheli_esik_yuzde_25():
+    assert SUPHELI_ESIK == 0.25
+    a = pd.DataFrame({"price": [740_000, 760_000], "km": [1, 2], "yas": [5, 6], "tahmin": [1_000_000, 1_000_000]})
+    df, _ = karar_matrisi(a)  # 0.26 elenir, 0.24 kalır
+    assert list(df["price"]) == [760_000]
+
+
+def test_adil_fark_doyum_noktasinda_kirpilir():
+    assert ADIL_FARK_DOYUM == 0.15
+    a = pd.DataFrame({"price": [800_000, 900_000], "km": [1, 2], "yas": [5, 6], "tahmin": [1_000_000, 1_000_000]})
+    df, X = karar_matrisi(a)
+    assert list(df["adil_fark"].round(2)) == [0.20, 0.10]  # tabloda gerçek değer kalır
+    assert np.allclose(X[:, 3], [0.15, 0.10])               # karar matrisinde %15'de doyar
+
+
+def test_filtre_sayili_orneklem_oncesi_sayiyi_verir():
+    df = pd.DataFrame({"brand": ["fiat"]*50, "price": [1]*50, "year": [2015]*50, "km": [1]*50, "yakit_tipi": ["Dizel"]*50})
+    out, n = adaylari_filtrele_sayili(df, 10, [], 2000, 2025, 10, [], n_max=10)
+    assert n == 50 and len(out) == 10
+    assert out.index.equals(adaylari_filtrele(df, 10, [], 2000, 2025, 10, [], n_max=10).index)
+
+
+def test_agirlik_kaydir_toplam_bir_ve_oran_korunur():
+    w = np.array([0.4, 0.3, 0.2, 0.1])
+    y = agirlik_kaydir(w, 0, 0.10)
+    assert y.sum() == pytest.approx(1)
+    assert y[0] == pytest.approx(0.44)
+    assert y[1] / y[2] == pytest.approx(1.5)  # diğerlerinin oranı değişmez
+
+
+def test_agirlik_kaydir_tek_kriter_tum_agirlik():
+    y = agirlik_kaydir(np.array([1.0, 0.0]), 0, -0.2)
+    assert y.sum() == pytest.approx(1) and y[0] == pytest.approx(0.8) and y[1] == pytest.approx(0.2)
+
+
+def test_duyarlilik_baskin_aday_her_senaryoda_ayni():
+    # 3. aday her ölçütte en iyi: hiçbir ağırlık değişimi sıralamayı bozmamalı
+    X = np.array([[3, 3], [2, 2], [1, 1]], float)
+    d = duyarlilik(X, np.array([0.5, 0.5]), [-1, -1], oranlar=(-0.2, 0.2))
+    assert len(d) == 4
+    assert set(d.columns) >= {"Kriter", "Değişim", "Yeni ağırlık", "En iyi aynı", "İlk 3 ortak"}
+    assert d["En iyi aynı"].all() and (d["İlk 3 ortak"] == 3).all()
+
+
+def test_duyarlilik_degisen_en_iyiyi_yakalar():
+    # A ucuz ama çok km'li, B pahalı ama az km'li; fiyat ağırlığı düşünce en iyi değişir
+    X = np.array([[100, 200], [200, 100]], float)
+    d = duyarlilik(X, np.array([0.52, 0.48]), [-1, -1], oranlar=(-0.2,), kriterler=["Fiyat", "Km"])
+    assert not d[d["Kriter"] == "Fiyat"].iloc[0]["En iyi aynı"]
+
+
+def test_aday_konumu_maliyet_ve_fayda():
+    X = np.array([[100, 0.3], [200, 0.1], [300, 0.2], [400, 0.0]], float)
+    assert np.allclose(aday_konumu(X, 0, [-1, 1]), [1.0, 1.0])  # diğer 3'ünü de geçer
+    assert np.allclose(aday_konumu(X, 2, [-1, 1]), [1/3, 2/3])
+
+
+def test_aday_konumu_tek_aday():
+    assert np.allclose(aday_konumu(np.array([[1.0, 2.0]]), 0, [-1, 1]), [1.0, 1.0])
