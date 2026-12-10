@@ -356,7 +356,7 @@ st.markdown("""
     OtoPuls
   </h1>
   <p>Türkiye ikinci el otomobil piyasasını yapay zeka ile analiz et, hangi ilanı alacağına karar ver.<br>
-     Karar desteği (AHP + TOPSIS) · Fiyat tahmini · Değer kaybı · Fırsat dedektörü · Piyasa analizi · En iyi fırsatlar · Marka karşılaştırma</p>
+     Karar desteği (AHP + TOPSIS) · Fiyat tahmini · Piyasa analizi</p>
   <div class="badges">
     <span class="badge">250.955 ilan</span>
     <span class="badge">R² = 0.97</span>
@@ -372,11 +372,15 @@ veri = yukle_veri()
 
 # Üstte iki bölüm: karar desteği ve piyasa analizleri (altı analiz sekmesi ikincinin içinde).
 tab0, ust_analiz = st.tabs(["🎯 Hangi İlanı Almalıyım?", "📊 Piyasa Analizleri"])
+ANALIZ_ADLARI = ["🔍 Fiyat Tahmini", "📉 Değer Kaybı", "💡 Fırsat Dedektörü",
+                 "📊 Genel Bakış", "🏆 En İyi Fırsatlar", "🔄 Karşılaştırma"]
+# Sade görünüm: yalnızca karar desteğini açıklayan iki analiz gösterilir (fiyat modeli ve veri).
+# Diğer dört sekmenin kodu duruyor; hepsini göstermek için TUM_ANALIZLER = True yapın.
+TUM_ANALIZLER = False
+GOSTERILEN_ANALIZLER = ANALIZ_ADLARI if TUM_ANALIZLER else ["🔍 Fiyat Tahmini", "📊 Genel Bakış"]
 with ust_analiz:
-    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
-        "🔍 Fiyat Tahmini", "📉 Değer Kaybı", "💡 Fırsat Dedektörü",
-        "📊 Genel Bakış", "🏆 En İyi Fırsatlar", "🔄 Karşılaştırma",
-    ])
+    _sekmeler = dict(zip(GOSTERILEN_ANALIZLER, st.tabs(GOSTERILEN_ANALIZLER)))
+tab1, tab2, tab3, tab4, tab5, tab6 = (_sekmeler.get(ad) for ad in ANALIZ_ADLARI)
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -873,273 +877,275 @@ with tab1:
 # ════════════════════════════════════════════════════════════════════════════
 #  TAB 2 — Değer Kaybı Analizi
 # ════════════════════════════════════════════════════════════════════════════
-with tab2:
-    st.subheader("Değer Kaybı Analizi")
-    st.write("Bir marka ve model seç — aynı araç farklı model yıllarında ne kadar ediyor görürsün.")
+if tab2 is not None:
+    with tab2:
+        st.subheader("Değer Kaybı Analizi")
+        st.write("Bir marka ve model seç — aynı araç farklı model yıllarında ne kadar ediyor görürsün.")
 
-    if veri is None:
-        st.warning("İşlenmiş veri bulunamadı. `python src/temizle.py` çalıştırılmalı.")
-        st.stop()
+        if veri is None:
+            st.warning("İşlenmiş veri bulunamadı. `python src/temizle.py` çalıştırılmalı.")
+            st.stop()
 
-    col_m, col_n = st.columns(2)
-    with col_m:
-        markalar2 = sorted(veri["brand"].unique(), key=marka_ad)
-        marka2    = st.selectbox("Marka", markalar2, format_func=marka_ad,
-                                 index=markalar2.index("volkswagen") if "volkswagen" in markalar2 else 0,
-                                 key="t2_marka")
-    with col_n:
-        modeller2 = sorted(veri[veri["brand"] == marka2]["model"].unique(),
-                           key=lambda m: model_ad(marka2, m))
-        model2    = st.selectbox("Model", modeller2, format_func=lambda m: model_ad(marka2, m),
-                                 key="t2_model")
+        col_m, col_n = st.columns(2)
+        with col_m:
+            markalar2 = sorted(veri["brand"].unique(), key=marka_ad)
+            marka2    = st.selectbox("Marka", markalar2, format_func=marka_ad,
+                                     index=markalar2.index("volkswagen") if "volkswagen" in markalar2 else 0,
+                                     key="t2_marka")
+        with col_n:
+            modeller2 = sorted(veri[veri["brand"] == marka2]["model"].unique(),
+                               key=lambda m: model_ad(marka2, m))
+            model2    = st.selectbox("Model", modeller2, format_func=lambda m: model_ad(marka2, m),
+                                     key="t2_model")
 
-    alt_veri = veri[(veri["brand"] == marka2) & (veri["model"] == model2)].copy()
-    istatistik = (
-        alt_veri.groupby("year")["price"]
-        .agg(medyan="median", q25=lambda x: x.quantile(0.25),
-             q75=lambda x: x.quantile(0.75), ilan="count")
-        .reset_index()
-    )
-    istatistik = istatistik[istatistik["ilan"] >= 8].sort_values("year")
+        alt_veri = veri[(veri["brand"] == marka2) & (veri["model"] == model2)].copy()
+        istatistik = (
+            alt_veri.groupby("year")["price"]
+            .agg(medyan="median", q25=lambda x: x.quantile(0.25),
+                 q75=lambda x: x.quantile(0.75), ilan="count")
+            .reset_index()
+        )
+        istatistik = istatistik[istatistik["ilan"] >= 8].sort_values("year")
 
-    if len(istatistik) < 2:
-        st.info("Bu model için yeterli yıl verisi yok (en az 2 yıl, yılda en az 8 ilan gerekli).")
-    else:
-        # Özet metrikler
-        en_yeni_yil    = istatistik["year"].max()
-        en_eski_yil    = istatistik["year"].min()
-        en_yeni_fiyat  = istatistik.loc[istatistik["year"] == en_yeni_yil, "medyan"].iloc[0]
-        en_eski_fiyat  = istatistik.loc[istatistik["year"] == en_eski_yil, "medyan"].iloc[0]
-        toplam_kayip   = (1 - en_eski_fiyat / en_yeni_fiyat) * 100
-        yillik_kayip   = toplam_kayip / max(en_yeni_yil - en_eski_yil, 1)
-        toplam_ilan    = istatistik["ilan"].sum()
+        if len(istatistik) < 2:
+            st.info("Bu model için yeterli yıl verisi yok (en az 2 yıl, yılda en az 8 ilan gerekli).")
+        else:
+            # Özet metrikler
+            en_yeni_yil    = istatistik["year"].max()
+            en_eski_yil    = istatistik["year"].min()
+            en_yeni_fiyat  = istatistik.loc[istatistik["year"] == en_yeni_yil, "medyan"].iloc[0]
+            en_eski_fiyat  = istatistik.loc[istatistik["year"] == en_eski_yil, "medyan"].iloc[0]
+            toplam_kayip   = (1 - en_eski_fiyat / en_yeni_fiyat) * 100
+            yillik_kayip   = toplam_kayip / max(en_yeni_yil - en_eski_yil, 1)
+            toplam_ilan    = istatistik["ilan"].sum()
 
-        en_yeni_ilan = int(istatistik.loc[istatistik["year"] == en_yeni_yil, "ilan"].iloc[0])
-        en_eski_ilan = int(istatistik.loc[istatistik["year"] == en_eski_yil, "ilan"].iloc[0])
-        metric_row([
-            {"label": "En yeni yıl",          "value": str(en_yeni_yil),
-             "delta": tl(en_yeni_fiyat),       "delta_color": "off",
-             "tooltip": f"{en_yeni_yil} model yılı ortanca fiyatı<br>{en_yeni_ilan} ilan üzerinden"},
-            {"label": "En eski yıl",           "value": str(en_eski_yil),
-             "delta": tl(en_eski_fiyat),       "delta_color": "off",
-             "tooltip": f"{en_eski_yil} model yılı ortanca fiyatı<br>{en_eski_ilan} ilan üzerinden"},
-            {"label": "Toplam değer kaybı",    "value": f"%{toplam_kayip:.0f}",
-             "tooltip": (f"{tl(en_yeni_fiyat)} → {tl(en_eski_fiyat)}<br>"
-                         f"{en_yeni_yil}–{en_eski_yil} arası · {toplam_ilan} ilan")},
-            {"label": "Yıllık ortalama kayıp", "value": f"%{yillik_kayip:.1f}",
-             "tooltip": (f"{toplam_kayip:.1f}% ÷ {en_yeni_yil - en_eski_yil} yıl<br>"
-                         f"Yılda ortalama bu kadar değer kaybeder")},
-        ])
+            en_yeni_ilan = int(istatistik.loc[istatistik["year"] == en_yeni_yil, "ilan"].iloc[0])
+            en_eski_ilan = int(istatistik.loc[istatistik["year"] == en_eski_yil, "ilan"].iloc[0])
+            metric_row([
+                {"label": "En yeni yıl",          "value": str(en_yeni_yil),
+                 "delta": tl(en_yeni_fiyat),       "delta_color": "off",
+                 "tooltip": f"{en_yeni_yil} model yılı ortanca fiyatı<br>{en_yeni_ilan} ilan üzerinden"},
+                {"label": "En eski yıl",           "value": str(en_eski_yil),
+                 "delta": tl(en_eski_fiyat),       "delta_color": "off",
+                 "tooltip": f"{en_eski_yil} model yılı ortanca fiyatı<br>{en_eski_ilan} ilan üzerinden"},
+                {"label": "Toplam değer kaybı",    "value": f"%{toplam_kayip:.0f}",
+                 "tooltip": (f"{tl(en_yeni_fiyat)} → {tl(en_eski_fiyat)}<br>"
+                             f"{en_yeni_yil}–{en_eski_yil} arası · {toplam_ilan} ilan")},
+                {"label": "Yıllık ortalama kayıp", "value": f"%{yillik_kayip:.1f}",
+                 "tooltip": (f"{toplam_kayip:.1f}% ÷ {en_yeni_yil - en_eski_yil} yıl<br>"
+                             f"Yılda ortalama bu kadar değer kaybeder")},
+            ])
 
-        # Grafik — bant (q25–q75) + medyan çizgisi
-        bant = (
-            alt.Chart(istatistik)
-            .mark_area(opacity=0.18, color="#38bdf8")
-            .encode(
-                x=alt.X("year:O", title="Model Yılı", axis=alt.Axis(labelAngle=0)),
-                y=alt.Y("q25:Q", title="Fiyat (TL)", axis=alt.Axis(format="~s")),
-                y2="q75:Q",
+            # Grafik — bant (q25–q75) + medyan çizgisi
+            bant = (
+                alt.Chart(istatistik)
+                .mark_area(opacity=0.18, color="#38bdf8")
+                .encode(
+                    x=alt.X("year:O", title="Model Yılı", axis=alt.Axis(labelAngle=0)),
+                    y=alt.Y("q25:Q", title="Fiyat (TL)", axis=alt.Axis(format="~s")),
+                    y2="q75:Q",
+                )
             )
-        )
-        cizgi = (
-            alt.Chart(istatistik)
-            .mark_line(color="#38bdf8", strokeWidth=3, point=alt.OverlayMarkDef(color="#38bdf8", size=60))
-            .encode(
-                x=alt.X("year:O"),
-                y=alt.Y("medyan:Q"),
-                tooltip=[
-                    alt.Tooltip("year:O",   title="Yıl"),
-                    alt.Tooltip("medyan:Q", title="Ortanca Fiyat", format=",.0f"),
-                    alt.Tooltip("q25:Q",    title="Alt %25",       format=",.0f"),
-                    alt.Tooltip("q75:Q",    title="Üst %75",       format=",.0f"),
-                    alt.Tooltip("ilan:Q",   title="İlan Sayısı"),
-                ],
+            cizgi = (
+                alt.Chart(istatistik)
+                .mark_line(color="#38bdf8", strokeWidth=3, point=alt.OverlayMarkDef(color="#38bdf8", size=60))
+                .encode(
+                    x=alt.X("year:O"),
+                    y=alt.Y("medyan:Q"),
+                    tooltip=[
+                        alt.Tooltip("year:O",   title="Yıl"),
+                        alt.Tooltip("medyan:Q", title="Ortanca Fiyat", format=",.0f"),
+                        alt.Tooltip("q25:Q",    title="Alt %25",       format=",.0f"),
+                        alt.Tooltip("q75:Q",    title="Üst %75",       format=",.0f"),
+                        alt.Tooltip("ilan:Q",   title="İlan Sayısı"),
+                    ],
+                )
             )
-        )
-        st.altair_chart((bant + cizgi).properties(height=320), use_container_width=True)
-        st.caption(
-            "Mavi bant: ilanların orta %50'si (q25–q75). Çizgi: ortanca fiyat. "
-            f"Toplam {toplam_ilan:,} ilan. Tek zaman kesiti (Aralık 2025) — "
-            "farklı yıllardaki araçlar karşılaştırılıyor, zaman serisi değil."
-        )
+            st.altair_chart((bant + cizgi).properties(height=320), use_container_width=True)
+            st.caption(
+                "Mavi bant: ilanların orta %50'si (q25–q75). Çizgi: ortanca fiyat. "
+                f"Toplam {toplam_ilan:,} ilan. Tek zaman kesiti (Aralık 2025) — "
+                "farklı yıllardaki araçlar karşılaştırılıyor, zaman serisi değil."
+            )
 
-        # Detay tablosu
-        with st.expander("Yıl bazında detay tablosu"):
-            tablo = istatistik[["year", "medyan", "q25", "q75", "ilan"]].copy()
-            tablo.columns = ["Yıl", "Ortanca Fiyat", "Alt %25", "Üst %75", "İlan"]
-            tablo = tablo.sort_values("Yıl", ascending=False)
-            for col in ["Ortanca Fiyat", "Alt %25", "Üst %75"]:
-                tablo[col] = tablo[col].apply(lambda x: f"{x:,.0f} TL")
-            st.dataframe(tablo.reset_index(drop=True), use_container_width=True, hide_index=True)
+            # Detay tablosu
+            with st.expander("Yıl bazında detay tablosu"):
+                tablo = istatistik[["year", "medyan", "q25", "q75", "ilan"]].copy()
+                tablo.columns = ["Yıl", "Ortanca Fiyat", "Alt %25", "Üst %75", "İlan"]
+                tablo = tablo.sort_values("Yıl", ascending=False)
+                for col in ["Ortanca Fiyat", "Alt %25", "Üst %75"]:
+                    tablo[col] = tablo[col].apply(lambda x: f"{x:,.0f} TL")
+                st.dataframe(tablo.reset_index(drop=True), use_container_width=True, hide_index=True)
 
 
 # ════════════════════════════════════════════════════════════════════════════
 #  TAB 3 — Fırsat Dedektörü
 # ════════════════════════════════════════════════════════════════════════════
-with tab3:
-    st.subheader("Fırsat Dedektörü")
-    st.write(
-        "Baktığın ilanın fiyatını gir — benzer araçların piyasadaki dağılımına göre "
-        "ne kadar iyi bir fırsat olduğunu söyleyelim."
-    )
-
-    if veri is None:
-        st.warning("İşlenmiş veri bulunamadı. `python src/temizle.py` çalıştırılmalı.")
-        st.stop()
-
-    fa, fb = st.columns(2)
-    with fa:
-        markalar3 = sorted(veri["brand"].unique(), key=marka_ad)
-        marka3    = st.selectbox("Marka", markalar3, format_func=marka_ad,
-                                 index=markalar3.index("volkswagen") if "volkswagen" in markalar3 else 0,
-                                 key="t3_marka")
-        modeller3 = sorted(veri[veri["brand"] == marka3]["model"].unique(),
-                           key=lambda m: model_ad(marka3, m))
-        model3    = st.selectbox("Model", modeller3, format_func=lambda m: model_ad(marka3, m),
-                                 key="t3_model")
-    with fb:
-        yil3      = st.number_input("Model yılı", min_value=1995, max_value=REFERANS_YILI,
-                                     value=2018, step=1, key="t3_yil")
-        km3       = st.number_input("Kilometre", min_value=0, max_value=1_000_000,
-                                     value=120_000, step=5_000, key="t3_km")
-
-    ilan_fiyati = st.number_input(
-        "İlandaki fiyat (TL)", min_value=50_000, max_value=50_000_000,
-        value=500_000, step=10_000, key="t3_fiyat",
-        help="Baktığın ilanın satıcının istediği fiyatı"
-    )
-
-    # Benzer araç filtresi — yıl ±2, km ±50k; yetmezse genişlet
-    def benzer_bul(df, brand, mdl, year, km_val, yil_tolerans=2, km_tolerans=50_000):
-        return df[
-            (df["brand"] == brand) &
-            (df["model"] == mdl) &
-            (df["year"].between(year - yil_tolerans, year + yil_tolerans)) &
-            (df["km"].between(max(0, km_val - km_tolerans), km_val + km_tolerans))
-        ]
-
-    benzer = benzer_bul(veri, marka3, model3, yil3, km3)
-
-    # Yeterli veri yoksa kriterleri genişlet
-    if len(benzer) < 15:
-        benzer = benzer_bul(veri, marka3, model3, yil3, km3, yil_tolerans=3, km_tolerans=80_000)
-    genisletildi = len(benzer_bul(veri, marka3, model3, yil3, km3)) < 15 and len(benzer) >= 15
-
-    if len(benzer) < 5:
-        st.warning(
-            f"Bu marka/model/yıl kombinasyonu için yeterli benzer ilan bulunamadı "
-            f"({len(benzer)} ilan). Farklı yıl veya model dene."
-        )
-    else:
-        percentil = (benzer["price"] < ilan_fiyati).mean() * 100  # kaçından ucuz (0=en ucuz)
-
-        # Etiket
-        if percentil <= 15:
-            etiket = "Harika Fırsat 🔥"
-        elif percentil <= 35:
-            etiket = "İyi Fırsat ✅"
-        elif percentil <= 65:
-            etiket = "Piyasa Fiyatı ⚖️"
-        elif percentil <= 85:
-            etiket = "Biraz Pahalı ⚠️"
-        else:
-            etiket = "Pahalı ❌"
-
-        renk_etiket = RENK_FIRSAT[etiket]
-        ortanca     = benzer["price"].median()
-        fark_pct    = (ilan_fiyati - ortanca) / ortanca * 100
-        fark_tl     = ilan_fiyati - ortanca
-
-        # Büyük etiket
-        st.markdown(
-            f"<div class='firsat-etiket' style='color:{renk_etiket}'>{etiket}</div>",
-            unsafe_allow_html=True,
+if tab3 is not None:
+    with tab3:
+        st.subheader("Fırsat Dedektörü")
+        st.write(
+            "Baktığın ilanın fiyatını gir — benzer araçların piyasadaki dağılımına göre "
+            "ne kadar iyi bir fırsat olduğunu söyleyelim."
         )
 
-        yil_pm = 3 if genisletildi else 2
-        km_pm  = 80_000 if genisletildi else 50_000
-        metric_row([
-            {"label":   "İlan fiyatı",
-             "value":   tl(ilan_fiyati),
-             "tooltip": "Sorguladığınız ilanın fiyatı<br>Piyasa karşılaştırması bu değer üzerinden yapılır"},
-            {"label":   "Benzer araç ortancası",
-             "value":   tl(ortanca),
-             "delta":   f"{fark_pct:+.1f}%  ({tl(abs(fark_tl))} {'fazla' if fark_tl > 0 else 'az'})",
-             "delta_color": "inverse",
-             "tooltip": (f"{len(benzer)} benzer ilanın ortanca fiyatı<br>"
-                         f"Ortanca, aykırı değerlerden etkilenmez")},
-            {"label":   "Benzer ilanlar",
-             "value":   f"{len(benzer):,}",
-             "delta":   "(kriter genişletildi)" if genisletildi else None,
-             "delta_color": "off",
-             "tooltip": (f"±{yil_pm} yıl model yılı · ±{km_pm:,} km filtresi"
-                         + ("<br>Yeterli ilan için otomatik genişletildi" if genisletildi else ""))},
-        ])
+        if veri is None:
+            st.warning("İşlenmiş veri bulunamadı. `python src/temizle.py` çalıştırılmalı.")
+            st.stop()
 
-        st.caption(
-            f"Benzer ilan: {marka_ad(marka3)} {model_ad(marka3, model3)}, "
-            f"{yil3 - (3 if genisletildi else 2)}–{yil3 + (3 if genisletildi else 2)} model yılı, "
-            f"{max(0, km3 - (80_000 if genisletildi else 50_000)):,}–"
-            f"{km3 + (80_000 if genisletildi else 50_000):,} km aralığı."
+        fa, fb = st.columns(2)
+        with fa:
+            markalar3 = sorted(veri["brand"].unique(), key=marka_ad)
+            marka3    = st.selectbox("Marka", markalar3, format_func=marka_ad,
+                                     index=markalar3.index("volkswagen") if "volkswagen" in markalar3 else 0,
+                                     key="t3_marka")
+            modeller3 = sorted(veri[veri["brand"] == marka3]["model"].unique(),
+                               key=lambda m: model_ad(marka3, m))
+            model3    = st.selectbox("Model", modeller3, format_func=lambda m: model_ad(marka3, m),
+                                     key="t3_model")
+        with fb:
+            yil3      = st.number_input("Model yılı", min_value=1995, max_value=REFERANS_YILI,
+                                         value=2018, step=1, key="t3_yil")
+            km3       = st.number_input("Kilometre", min_value=0, max_value=1_000_000,
+                                         value=120_000, step=5_000, key="t3_km")
+
+        ilan_fiyati = st.number_input(
+            "İlandaki fiyat (TL)", min_value=50_000, max_value=50_000_000,
+            value=500_000, step=10_000, key="t3_fiyat",
+            help="Baktığın ilanın satıcının istediği fiyatı"
         )
 
-        # Dağılım histogramı
-        st.write("**Benzer araçların fiyat dağılımı**")
-        _bins           = pd.cut(benzer["price"], bins=25)
-        _bins.name      = "aralik"
-        hist_df         = benzer.groupby(_bins, observed=True)["price"].count().reset_index()
-        hist_df.columns = ["aralik", "ilan"]
-        hist_df["merkez"]   = np.array([iv.mid for iv in hist_df["aralik"]], dtype=float)
-        _dist               = (hist_df["merkez"] - ilan_fiyati).abs()
-        hist_df["isaretli"] = (_dist == _dist.min())
+        # Benzer araç filtresi — yıl ±2, km ±50k; yetmezse genişlet
+        def benzer_bul(df, brand, mdl, year, km_val, yil_tolerans=2, km_tolerans=50_000):
+            return df[
+                (df["brand"] == brand) &
+                (df["model"] == mdl) &
+                (df["year"].between(year - yil_tolerans, year + yil_tolerans)) &
+                (df["km"].between(max(0, km_val - km_tolerans), km_val + km_tolerans))
+            ]
 
-        bar = (
-            alt.Chart(hist_df)
-            .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
-            .encode(
-                x=alt.X("merkez:Q", title="Fiyat (TL)", axis=alt.Axis(format="~s")),
-                y=alt.Y("ilan:Q",   title="İlan Sayısı"),
-                color=alt.condition(
-                    alt.datum.isaretli,
-                    alt.value("#ef4444"),   # kırmızı = seçilen fiyat aralığı
-                    alt.value("#38bdf8"),   # mavi = diğerleri
-                ),
-                tooltip=[
-                    alt.Tooltip("merkez:Q", title="Fiyat (~)", format=",.0f"),
-                    alt.Tooltip("ilan:Q",   title="İlan"),
-                ],
+        benzer = benzer_bul(veri, marka3, model3, yil3, km3)
+
+        # Yeterli veri yoksa kriterleri genişlet
+        if len(benzer) < 15:
+            benzer = benzer_bul(veri, marka3, model3, yil3, km3, yil_tolerans=3, km_tolerans=80_000)
+        genisletildi = len(benzer_bul(veri, marka3, model3, yil3, km3)) < 15 and len(benzer) >= 15
+
+        if len(benzer) < 5:
+            st.warning(
+                f"Bu marka/model/yıl kombinasyonu için yeterli benzer ilan bulunamadı "
+                f"({len(benzer)} ilan). Farklı yıl veya model dene."
             )
-            .properties(height=280)
-        )
-
-        # Dikey çizgi — ilan fiyatı
-        cizgi_df = pd.DataFrame({"fiyat": [ilan_fiyati]})
-        cizgi = (
-            alt.Chart(cizgi_df)
-            .mark_rule(color="#ef4444", strokeWidth=2, strokeDash=[6, 3])
-            .encode(x=alt.X("fiyat:Q"))
-        )
-        st.altair_chart(bar + cizgi, use_container_width=True)
-
-        if fark_tl > 0:
-            _pct_metin = f"%{percentil:.0f}'inden pahalı"
         else:
-            _pct_metin = f"%{100 - percentil:.0f}'inden ucuz"
-        st.caption(
-            f"Kırmızı çizgi: girilen ilan fiyatı ({tl(ilan_fiyati)}). "
-            f"Bu ilan, benzer araçların {_pct_metin}."
-        )
+            percentil = (benzer["price"] < ilan_fiyati).mean() * 100  # kaçından ucuz (0=en ucuz)
 
-        with st.expander("Benzer ilanların özeti"):
-            ozet = benzer["price"].describe(percentiles=[.1, .25, .5, .75, .9])
-            ozet_df = pd.DataFrame({
-                "İstatistik": ["En ucuz", "Alt %10", "Alt %25", "Ortanca", "Üst %75", "Üst %90", "En pahalı"],
-                "Fiyat": [
-                    tl(ozet["min"]),  tl(ozet["10%"]),  tl(ozet["25%"]),
-                    tl(ozet["50%"]),  tl(ozet["75%"]),  tl(ozet["90%"]),  tl(ozet["max"]),
-                ]
-            })
-            st.dataframe(ozet_df, use_container_width=True, hide_index=True)
+            # Etiket
+            if percentil <= 15:
+                etiket = "Harika Fırsat 🔥"
+            elif percentil <= 35:
+                etiket = "İyi Fırsat ✅"
+            elif percentil <= 65:
+                etiket = "Piyasa Fiyatı ⚖️"
+            elif percentil <= 85:
+                etiket = "Biraz Pahalı ⚠️"
+            else:
+                etiket = "Pahalı ❌"
+
+            renk_etiket = RENK_FIRSAT[etiket]
+            ortanca     = benzer["price"].median()
+            fark_pct    = (ilan_fiyati - ortanca) / ortanca * 100
+            fark_tl     = ilan_fiyati - ortanca
+
+            # Büyük etiket
+            st.markdown(
+                f"<div class='firsat-etiket' style='color:{renk_etiket}'>{etiket}</div>",
+                unsafe_allow_html=True,
+            )
+
+            yil_pm = 3 if genisletildi else 2
+            km_pm  = 80_000 if genisletildi else 50_000
+            metric_row([
+                {"label":   "İlan fiyatı",
+                 "value":   tl(ilan_fiyati),
+                 "tooltip": "Sorguladığınız ilanın fiyatı<br>Piyasa karşılaştırması bu değer üzerinden yapılır"},
+                {"label":   "Benzer araç ortancası",
+                 "value":   tl(ortanca),
+                 "delta":   f"{fark_pct:+.1f}%  ({tl(abs(fark_tl))} {'fazla' if fark_tl > 0 else 'az'})",
+                 "delta_color": "inverse",
+                 "tooltip": (f"{len(benzer)} benzer ilanın ortanca fiyatı<br>"
+                             f"Ortanca, aykırı değerlerden etkilenmez")},
+                {"label":   "Benzer ilanlar",
+                 "value":   f"{len(benzer):,}",
+                 "delta":   "(kriter genişletildi)" if genisletildi else None,
+                 "delta_color": "off",
+                 "tooltip": (f"±{yil_pm} yıl model yılı · ±{km_pm:,} km filtresi"
+                             + ("<br>Yeterli ilan için otomatik genişletildi" if genisletildi else ""))},
+            ])
+
+            st.caption(
+                f"Benzer ilan: {marka_ad(marka3)} {model_ad(marka3, model3)}, "
+                f"{yil3 - (3 if genisletildi else 2)}–{yil3 + (3 if genisletildi else 2)} model yılı, "
+                f"{max(0, km3 - (80_000 if genisletildi else 50_000)):,}–"
+                f"{km3 + (80_000 if genisletildi else 50_000):,} km aralığı."
+            )
+
+            # Dağılım histogramı
+            st.write("**Benzer araçların fiyat dağılımı**")
+            _bins           = pd.cut(benzer["price"], bins=25)
+            _bins.name      = "aralik"
+            hist_df         = benzer.groupby(_bins, observed=True)["price"].count().reset_index()
+            hist_df.columns = ["aralik", "ilan"]
+            hist_df["merkez"]   = np.array([iv.mid for iv in hist_df["aralik"]], dtype=float)
+            _dist               = (hist_df["merkez"] - ilan_fiyati).abs()
+            hist_df["isaretli"] = (_dist == _dist.min())
+
+            bar = (
+                alt.Chart(hist_df)
+                .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+                .encode(
+                    x=alt.X("merkez:Q", title="Fiyat (TL)", axis=alt.Axis(format="~s")),
+                    y=alt.Y("ilan:Q",   title="İlan Sayısı"),
+                    color=alt.condition(
+                        alt.datum.isaretli,
+                        alt.value("#ef4444"),   # kırmızı = seçilen fiyat aralığı
+                        alt.value("#38bdf8"),   # mavi = diğerleri
+                    ),
+                    tooltip=[
+                        alt.Tooltip("merkez:Q", title="Fiyat (~)", format=",.0f"),
+                        alt.Tooltip("ilan:Q",   title="İlan"),
+                    ],
+                )
+                .properties(height=280)
+            )
+
+            # Dikey çizgi — ilan fiyatı
+            cizgi_df = pd.DataFrame({"fiyat": [ilan_fiyati]})
+            cizgi = (
+                alt.Chart(cizgi_df)
+                .mark_rule(color="#ef4444", strokeWidth=2, strokeDash=[6, 3])
+                .encode(x=alt.X("fiyat:Q"))
+            )
+            st.altair_chart(bar + cizgi, use_container_width=True)
+
+            if fark_tl > 0:
+                _pct_metin = f"%{percentil:.0f}'inden pahalı"
+            else:
+                _pct_metin = f"%{100 - percentil:.0f}'inden ucuz"
+            st.caption(
+                f"Kırmızı çizgi: girilen ilan fiyatı ({tl(ilan_fiyati)}). "
+                f"Bu ilan, benzer araçların {_pct_metin}."
+            )
+
+            with st.expander("Benzer ilanların özeti"):
+                ozet = benzer["price"].describe(percentiles=[.1, .25, .5, .75, .9])
+                ozet_df = pd.DataFrame({
+                    "İstatistik": ["En ucuz", "Alt %10", "Alt %25", "Ortanca", "Üst %75", "Üst %90", "En pahalı"],
+                    "Fiyat": [
+                        tl(ozet["min"]),  tl(ozet["10%"]),  tl(ozet["25%"]),
+                        tl(ozet["50%"]),  tl(ozet["75%"]),  tl(ozet["90%"]),  tl(ozet["max"]),
+                    ]
+                })
+                st.dataframe(ozet_df, use_container_width=True, hide_index=True)
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -1241,148 +1247,150 @@ with tab4:
 # ════════════════════════════════════════════════════════════════════════════
 #  TAB 5 — En İyi Fırsatlar
 # ════════════════════════════════════════════════════════════════════════════
-with tab5:
-    st.subheader("En İyi Fırsatlar")
-    st.write(
-        "Aynı marka/model/yıl grubunun piyasa medyanına göre en az %15 indirimli "
-        "araçlar — en az 15 benzer ilandan oluşan gruplarda."
-    )
+if tab5 is not None:
+    with tab5:
+        st.subheader("En İyi Fırsatlar")
+        st.write(
+            "Aynı marka/model/yıl grubunun piyasa medyanına göre en az %15 indirimli "
+            "araçlar — en az 15 benzer ilandan oluşan gruplarda."
+        )
 
-    if veri is None:
-        st.warning("İşlenmiş veri bulunamadı.")
-    else:
-        firsat_df = hesapla_firsatlar(veri)
-
-        cf1, cf2, cf3 = st.columns(3)
-        with cf1:
-            f_markalar = ["Tümü"] + sorted(firsat_df["brand"].unique(), key=marka_ad)
-            f_marka = st.selectbox(
-                "Marka filtrele", f_markalar,
-                format_func=lambda x: "Tümü" if x == "Tümü" else marka_ad(x),
-                key="f5_marka",
-            )
-        with cf2:
-            min_indirim = st.slider("Min. indirim %", 15, 50, 20, key="f5_indirim")
-        with cf3:
-            goster_sayi = st.selectbox("Göster", [20, 50, 100], key="f5_sayi")
-
-        goster_df = firsat_df.copy()
-        if f_marka != "Tümü":
-            goster_df = goster_df[goster_df["brand"] == f_marka]
-        goster_df = goster_df[goster_df["indirim_pct"] >= min_indirim]
-        goster_df = goster_df.sort_values("indirim_pct", ascending=False)
-        toplam_firsat = len(goster_df)
-        goster_df = goster_df.head(goster_sayi)
-
-        metric_row([{
-            "label":   "Bulunan fırsat",
-            "value":   f"{toplam_firsat:,}",
-            "delta":   f"İlk {len(goster_df)} gösteriliyor" if toplam_firsat > goster_sayi else None,
-            "delta_color": "off",
-            "tooltip": (f"Min. %{min_indirim} indirim eşiği uygulandı<br>"
-                        f"Maks. %60 üstü filtrelendi (hata/dolandırıcılık filtresi)<br>"
-                        f"Her grup için min. 15 benzer ilan şartı"),
-        }])
-
-        if len(goster_df) == 0:
-            st.info("Bu kriterlerde fırsat bulunamadı — filtreleri gevşet.")
+        if veri is None:
+            st.warning("İşlenmiş veri bulunamadı.")
         else:
-            tablo = goster_df.copy()
-            tablo["Marka"]      = tablo["brand"].apply(marka_ad)
-            tablo["Model"]      = tablo.apply(lambda r: model_ad(r["brand"], r["model"]), axis=1)
-            tablo["Yıl"]        = tablo["year"].astype(int)
-            tablo["KM"]         = tablo["km"].apply(lambda x: f"{x:,.0f}")
-            tablo["Şehir"]      = tablo["city"]
-            tablo["Yakıt"]      = tablo["yakit_tipi"]
-            tablo["Fiyat"]      = tablo["price"].apply(tl)
-            tablo["Piyasa Med."]= tablo["grup_median"].apply(tl)
-            tablo["İndirim"]    = tablo["indirim_pct"].apply(lambda x: f"%{x:.0f}")
-            st.dataframe(
-                tablo[["Marka","Model","Yıl","KM","Şehir","Yakıt","Fiyat","Piyasa Med.","İndirim"]]
-                .reset_index(drop=True),
-                use_container_width=True, hide_index=True,
-            )
-            st.caption(
-                "Aralık 2025 verisi. Fiyatlar ilan fiyatıdır; gerçek satış farklı olabilir. "
-                "İndirim = (piyasa medyanı − ilan fiyatı) / piyasa medyanı."
-            )
+            firsat_df = hesapla_firsatlar(veri)
+
+            cf1, cf2, cf3 = st.columns(3)
+            with cf1:
+                f_markalar = ["Tümü"] + sorted(firsat_df["brand"].unique(), key=marka_ad)
+                f_marka = st.selectbox(
+                    "Marka filtrele", f_markalar,
+                    format_func=lambda x: "Tümü" if x == "Tümü" else marka_ad(x),
+                    key="f5_marka",
+                )
+            with cf2:
+                min_indirim = st.slider("Min. indirim %", 15, 50, 20, key="f5_indirim")
+            with cf3:
+                goster_sayi = st.selectbox("Göster", [20, 50, 100], key="f5_sayi")
+
+            goster_df = firsat_df.copy()
+            if f_marka != "Tümü":
+                goster_df = goster_df[goster_df["brand"] == f_marka]
+            goster_df = goster_df[goster_df["indirim_pct"] >= min_indirim]
+            goster_df = goster_df.sort_values("indirim_pct", ascending=False)
+            toplam_firsat = len(goster_df)
+            goster_df = goster_df.head(goster_sayi)
+
+            metric_row([{
+                "label":   "Bulunan fırsat",
+                "value":   f"{toplam_firsat:,}",
+                "delta":   f"İlk {len(goster_df)} gösteriliyor" if toplam_firsat > goster_sayi else None,
+                "delta_color": "off",
+                "tooltip": (f"Min. %{min_indirim} indirim eşiği uygulandı<br>"
+                            f"Maks. %60 üstü filtrelendi (hata/dolandırıcılık filtresi)<br>"
+                            f"Her grup için min. 15 benzer ilan şartı"),
+            }])
+
+            if len(goster_df) == 0:
+                st.info("Bu kriterlerde fırsat bulunamadı — filtreleri gevşet.")
+            else:
+                tablo = goster_df.copy()
+                tablo["Marka"]      = tablo["brand"].apply(marka_ad)
+                tablo["Model"]      = tablo.apply(lambda r: model_ad(r["brand"], r["model"]), axis=1)
+                tablo["Yıl"]        = tablo["year"].astype(int)
+                tablo["KM"]         = tablo["km"].apply(lambda x: f"{x:,.0f}")
+                tablo["Şehir"]      = tablo["city"]
+                tablo["Yakıt"]      = tablo["yakit_tipi"]
+                tablo["Fiyat"]      = tablo["price"].apply(tl)
+                tablo["Piyasa Med."]= tablo["grup_median"].apply(tl)
+                tablo["İndirim"]    = tablo["indirim_pct"].apply(lambda x: f"%{x:.0f}")
+                st.dataframe(
+                    tablo[["Marka","Model","Yıl","KM","Şehir","Yakıt","Fiyat","Piyasa Med.","İndirim"]]
+                    .reset_index(drop=True),
+                    use_container_width=True, hide_index=True,
+                )
+                st.caption(
+                    "Aralık 2025 verisi. Fiyatlar ilan fiyatıdır; gerçek satış farklı olabilir. "
+                    "İndirim = (piyasa medyanı − ilan fiyatı) / piyasa medyanı."
+                )
 
 
 # ════════════════════════════════════════════════════════════════════════════
 #  TAB 6 — Marka Karşılaştırma
 # ════════════════════════════════════════════════════════════════════════════
-with tab6:
-    st.subheader("Marka Karşılaştırma")
-    st.write("2–4 markayı aynı grafikte karşılaştır — hangi marka daha az değer kaybediyor?")
+if tab6 is not None:
+    with tab6:
+        st.subheader("Marka Karşılaştırma")
+        st.write("2–4 markayı aynı grafikte karşılaştır — hangi marka daha az değer kaybediyor?")
 
-    if veri is None:
-        st.warning("İşlenmiş veri bulunamadı.")
-    else:
-        markalar_k = sorted(veri["brand"].unique(), key=marka_ad)
-        default_k  = [m for m in ["volkswagen", "toyota", "renault"] if m in markalar_k][:2]
-        secili     = st.multiselect(
-            "Karşılaştırılacak markalar (2–4)",
-            markalar_k,
-            default=default_k,
-            format_func=marka_ad,
-            max_selections=4,
-            key="k6_markalar",
-        )
-
-        if len(secili) < 2:
-            st.info("En az 2 marka seç.")
+        if veri is None:
+            st.warning("İşlenmiş veri bulunamadı.")
         else:
-            karsi_veri  = veri[veri["brand"].isin(secili)]
-            karsi_istat = (
-                karsi_veri.groupby(["brand", "year"])["price"]
-                .agg(medyan="median", ilan="count")
-                .reset_index()
-            )
-            karsi_istat = karsi_istat[karsi_istat["ilan"] >= 5]
-            karsi_istat["Marka"] = karsi_istat["brand"].apply(marka_ad)
-
-            cizgi = (
-                alt.Chart(karsi_istat)
-                .mark_line(point=True, strokeWidth=2.5)
-                .encode(
-                    x=alt.X("year:O", title="Model Yılı", axis=alt.Axis(labelAngle=0)),
-                    y=alt.Y("medyan:Q", title="Ortanca Fiyat (TL)", axis=alt.Axis(format="~s")),
-                    color=alt.Color(
-                        "Marka:N",
-                        legend=alt.Legend(title="Marka"),
-                        scale=alt.Scale(scheme="tableau10"),
-                    ),
-                    tooltip=[
-                        alt.Tooltip("Marka:N",  title="Marka"),
-                        alt.Tooltip("year:O",   title="Yıl"),
-                        alt.Tooltip("medyan:Q", title="Ortanca Fiyat", format=",.0f"),
-                        alt.Tooltip("ilan:Q",   title="İlan Sayısı"),
-                    ],
-                )
-                .properties(height=400)
-            )
-            st.altair_chart(cizgi, use_container_width=True)
-            st.caption(
-                "Tek zaman kesiti (Aralık 2025). Farklı model yıllarındaki araçların ilan fiyatları "
-                "karşılaştırılıyor — zaman serisi değil."
+            markalar_k = sorted(veri["brand"].unique(), key=marka_ad)
+            default_k  = [m for m in ["volkswagen", "toyota", "renault"] if m in markalar_k][:2]
+            secili     = st.multiselect(
+                "Karşılaştırılacak markalar (2–4)",
+                markalar_k,
+                default=default_k,
+                format_func=marka_ad,
+                max_selections=4,
+                key="k6_markalar",
             )
 
-            with st.expander("Özet tablo"):
-                ozet = (
-                    karsi_veri.groupby("brand")["price"]
-                    .agg(ilan="count", med_fiyat="median", min_fiyat="min", max_fiyat="max")
+            if len(secili) < 2:
+                st.info("En az 2 marka seç.")
+            else:
+                karsi_veri  = veri[veri["brand"].isin(secili)]
+                karsi_istat = (
+                    karsi_veri.groupby(["brand", "year"])["price"]
+                    .agg(medyan="median", ilan="count")
                     .reset_index()
                 )
-                ozet["Marka"]          = ozet["brand"].apply(marka_ad)
-                ozet["Ortanca Fiyat"]  = ozet["med_fiyat"].apply(tl)
-                ozet["En Ucuz"]        = ozet["min_fiyat"].apply(tl)
-                ozet["En Pahalı"]      = ozet["max_fiyat"].apply(tl)
-                st.dataframe(
-                    ozet[["Marka","ilan","Ortanca Fiyat","En Ucuz","En Pahalı"]]
-                    .rename(columns={"ilan": "İlan"})
-                    .reset_index(drop=True),
-                    use_container_width=True, hide_index=True,
+                karsi_istat = karsi_istat[karsi_istat["ilan"] >= 5]
+                karsi_istat["Marka"] = karsi_istat["brand"].apply(marka_ad)
+
+                cizgi = (
+                    alt.Chart(karsi_istat)
+                    .mark_line(point=True, strokeWidth=2.5)
+                    .encode(
+                        x=alt.X("year:O", title="Model Yılı", axis=alt.Axis(labelAngle=0)),
+                        y=alt.Y("medyan:Q", title="Ortanca Fiyat (TL)", axis=alt.Axis(format="~s")),
+                        color=alt.Color(
+                            "Marka:N",
+                            legend=alt.Legend(title="Marka"),
+                            scale=alt.Scale(scheme="tableau10"),
+                        ),
+                        tooltip=[
+                            alt.Tooltip("Marka:N",  title="Marka"),
+                            alt.Tooltip("year:O",   title="Yıl"),
+                            alt.Tooltip("medyan:Q", title="Ortanca Fiyat", format=",.0f"),
+                            alt.Tooltip("ilan:Q",   title="İlan Sayısı"),
+                        ],
+                    )
+                    .properties(height=400)
                 )
+                st.altair_chart(cizgi, use_container_width=True)
+                st.caption(
+                    "Tek zaman kesiti (Aralık 2025). Farklı model yıllarındaki araçların ilan fiyatları "
+                    "karşılaştırılıyor — zaman serisi değil."
+                )
+
+                with st.expander("Özet tablo"):
+                    ozet = (
+                        karsi_veri.groupby("brand")["price"]
+                        .agg(ilan="count", med_fiyat="median", min_fiyat="min", max_fiyat="max")
+                        .reset_index()
+                    )
+                    ozet["Marka"]          = ozet["brand"].apply(marka_ad)
+                    ozet["Ortanca Fiyat"]  = ozet["med_fiyat"].apply(tl)
+                    ozet["En Ucuz"]        = ozet["min_fiyat"].apply(tl)
+                    ozet["En Pahalı"]      = ozet["max_fiyat"].apply(tl)
+                    st.dataframe(
+                        ozet[["Marka","ilan","Ortanca Fiyat","En Ucuz","En Pahalı"]]
+                        .rename(columns={"ilan": "İlan"})
+                        .reset_index(drop=True),
+                        use_container_width=True, hide_index=True,
+                    )
 
 
 # ── Footer ────────────────────────────────────────────────────────────────────

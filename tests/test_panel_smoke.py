@@ -23,7 +23,7 @@ def _uyarilar(at):
 def test_panel_hatasiz_acilir():
     at = _ac()
     assert not at.exception
-    assert len(at.tabs) == 8  # 2 üst bölüm + 6 analiz sekmesi
+    assert len(at.tabs) == 4  # 2 üst bölüm + gösterilen 2 analiz sekmesi
 
 
 def test_her_adim_hatasiz_acilir():

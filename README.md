@@ -31,6 +31,8 @@
 | 🏆 **En İyi Fırsatlar** | Piyasa ortancasından ≥%15 ucuz ilanlar; marka/indirim filtresi, hover tooltip detayları |
 | ✨ **Karşılaştırma** | Birden fazla marka için yıl bazında fiyat eğrilerini yan yana karşılaştır |
 
+Arayüz sade tutulur: "Piyasa Analizleri" altında varsayılan olarak yalnızca Fiyat Tahmini ve Genel Bakış görünür. Diğer dört analiz sekmesinin kodu duruyor; `app/panel.py` içinde `TUM_ANALIZLER = True` yapınca hepsi açılır.
+
 ---
 
 ## Karar Desteği: AHP + TOPSIS
