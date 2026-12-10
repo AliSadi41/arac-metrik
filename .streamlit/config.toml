@@ -4,3 +4,8 @@ gatherUsageStats = false
 [server]
 # Yalnızca bu bilgisayardan erişilir (yerel kullanım, plan A)
 address = "localhost"
+
+[theme]
+# Arayüz koyu tema için tasarlandı; tarayıcı açık temadaysa kartlar okunmuyordu.
+base = "dark"
+primaryColor = "#38bdf8"

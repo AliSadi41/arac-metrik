@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>OtoPuls Teknik Rehber</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -217,6 +218,7 @@ td.good{color:var(--good);font-weight:700;}
   <a class="nav-link active" data-sec="proje" href="#proje"><span class="nav-icon">🎯</span>Proje Nedir?</a>
   <a class="nav-link" data-sec="veri" href="#veri"><span class="nav-icon">📦</span>Veri</a>
   <a class="nav-link" data-sec="model" href="#model"><span class="nav-icon">🧠</span>ML Modeli</a>
+  <a class="nav-link" data-sec="karar" href="#karar"><span class="nav-icon">⚖️</span>Karar Desteği</a>
   <a class="nav-link" data-sec="uygulama" href="#uygulama"><span class="nav-icon">🖥️</span>Uygulama</a>
   <a class="nav-link" data-sec="teknoloji" href="#teknoloji"><span class="nav-icon">⚙️</span>Teknolojiler</a>
   <a class="nav-link" data-sec="deploy" href="#deploy"><span class="nav-icon">🚀</span>Deploy</a>
@@ -228,13 +230,13 @@ td.good{color:var(--good);font-weight:700;}
   <div class="section active" id="proje">
     <div class="page-eyebrow">01 — Giriş</div>
     <h1 class="page-title">Proje Nedir?</h1>
-    <p class="page-lead">OtoPuls, Türkiye ikinci el otomobil piyasasını makine öğrenmesiyle analiz eden bir portföy projesidir. Sadece bir model değil — kullanıcının araştırma yapabileceği tam bir analiz aracıdır.</p>
+    <p class="page-lead">OtoPuls, Türkiye ikinci el otomobil piyasasını makine öğrenmesiyle analiz eden ve kullanıcıya hangi ilanı alacağını öneren bir karar destek uygulamasıdır. Fiyat modeli piyasa değerini tahmin eder, AHP ve TOPSIS bu tahmini kullanıcının öncelikleriyle birleştirip ilanları sıralar.</p>
 
     <div class="card-grid">
       <div class="stat-card"><div class="stat-val">250.955</div><div class="stat-label">Temizlenmiş ilan</div></div>
       <div class="stat-card"><div class="stat-val">0.968</div><div class="stat-label">LightGBM R² skoru</div></div>
       <div class="stat-card"><div class="stat-val">%5.9</div><div class="stat-label">Ortanca tahmin hatası</div></div>
-      <div class="stat-card"><div class="stat-val">6</div><div class="stat-label">Analiz sekmesi</div></div>
+      <div class="stat-card"><div class="stat-val">7</div><div class="stat-label">Sekme (1 karar + 6 analiz)</div></div>
     </div>
 
     <h2>Neden Bu Proje?</h2>
@@ -251,6 +253,8 @@ td.good{color:var(--good);font-weight:700;}
       <div class="pipe-arrow">→</div>
       <div class="pipe-step"><span class="ps-label">Modelleme</span><span class="ps-val">LightGBM</span></div>
       <div class="pipe-arrow">→</div>
+      <div class="pipe-step"><span class="ps-label">Karar</span><span class="ps-val">AHP + TOPSIS</span></div>
+      <div class="pipe-arrow">→</div>
       <div class="pipe-step"><span class="ps-label">Arayüz</span><span class="ps-val">Streamlit</span></div>
       <div class="pipe-arrow">→</div>
       <div class="pipe-step"><span class="ps-label">Deploy</span><span class="ps-val">Streamlit Cloud</span></div>
@@ -260,10 +264,11 @@ td.good{color:var(--good);font-weight:700;}
     <pre><code><span class="cm"># Projenin dizin yapısı</span>
 arac-analiz/
 ├── <span class="fn">app/</span>
-│   └── panel.py          <span class="cm"># Streamlit uygulaması (6 sekme)</span>
+│   └── panel.py          <span class="cm"># Streamlit uygulaması (7 sekme)</span>
 ├── <span class="fn">src/</span>
 │   ├── temizle.py        <span class="cm"># Ham veri → temiz CSV</span>
-│   └── ozellikler.py     <span class="cm"># Feature engineering yardımcıları</span>
+│   ├── ozellikler.py     <span class="cm"># Feature engineering yardımcıları</span>
+│   └── karar.py          <span class="cm"># AHP ağırlıkları, TOPSIS, duyarlılık analizi</span>
 ├── <span class="fn">models/</span>
 │   ├── lgbm_model.txt    <span class="cm"># Eğitilmiş model (LightGBM text format)</span>
 │   ├── lgbm_meta.json    <span class="cm"># Eğitim parametreleri, sütun isimleri</span>
@@ -272,6 +277,7 @@ arac-analiz/
 │   ├── raw/              <span class="cm"># Ham veri — git dışı</span>
 │   └── processed/        <span class="cm"># arac_temiz_v3.csv — repoda</span>
 ├── <span class="fn">notebooks/</span>           <span class="cm"># 01_ham → 05_modelleme</span>
+├── <span class="fn">tests/</span>               <span class="cm"># pytest: özellikler, karar, panel</span>
 └── requirements.txt</code></pre>
   </div>
 
@@ -413,13 +419,94 @@ model.save_model(<span class="st">'models/lgbm_model.txt'</span>)
 model = lgb.Booster(model_file=<span class="st">'models/lgbm_model.txt'</span>)</code></pre>
   </div>
 
+  <!-- KARAR -->
+  <div class="section" id="karar">
+    <div class="page-eyebrow">04 — Çok Ölçütlü Karar Verme</div>
+    <h1 class="page-title">Karar Desteği: AHP + TOPSIS</h1>
+    <p class="page-lead">"Hangi İlanı Almalıyım?" sekmesi kullanıcıya tek bir ilan önerir. Ölçütlerin ağırlığını AHP, ilanların sıralamasını TOPSIS hesaplar. Kod <code>src/karar.py</code> içindedir.</p>
+
+    <h2>Dört Adım</h2>
+    <div class="pipeline">
+      <div class="pipe-step"><span class="ps-label">1 · Kısıtlar</span><span class="ps-val">Filtre</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step"><span class="ps-label">2 · Öncelikler</span><span class="ps-val">AHP</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step"><span class="ps-label">3 · Öneri</span><span class="ps-val">TOPSIS</span></div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step"><span class="ps-label">4 · Sağlamlık</span><span class="ps-val">Duyarlılık</span></div>
+    </div>
+
+    <h2>Ölçütler</h2>
+    <div class="table-wrap"><table>
+      <tr><th>Ölçüt</th><th>Yön</th><th>Nasıl hesaplanır</th></tr>
+      <tr><td>Fiyat</td><td>Maliyet (düşük iyi)</td><td>İlan fiyatı</td></tr>
+      <tr><td>Km</td><td>Maliyet</td><td>Aracın kilometresi</td></tr>
+      <tr><td>Yaş</td><td>Maliyet</td><td>2025 − model yılı</td></tr>
+      <tr><td>Adil fiyat farkı</td><td>Fayda (yüksek iyi)</td><td>(model tahmini − ilan fiyatı) / model tahmini</td></tr>
+    </table></div>
+    <p>Adil fiyat farkı LightGBM modelinden gelir. Piyasa değeri 1.000.000 TL tahmin edilen bir araç 900.000 TL'ye ilandaysa fark %10'dur. Fiyat tahmini modeli böylece karar matrisinin bir sütununu besler.</p>
+
+    <h2>Adım 1: Kısıtlar</h2>
+    <p>Bütçe, model yılı, en çok km, marka ve yakıt tipine uymayan ilanlar elenir. Kalan ilan sayısı 20.000'i aşarsa sabit tohumla 20.000 ilan örneklenir; uygulama bunu ekranda bildirir.</p>
+
+    <h2>Adım 2: AHP ile Ağırlıklar</h2>
+    <p>Kullanıcı dört ölçütü ikişer ikişer karşılaştırır: 4 ölçüt için 4·3/2 = 6 soru. Her cevap Saaty'nin 1–9 ölçeğindedir (1 = eşit, 9 = çok daha önemli). Cevaplardan ikili karşılaştırma matrisi kurulur, a<sub>ji</sub> = 1/a<sub>ij</sub>.</p>
+    <p>Örnek: Fiyat, Km'den ve Yaş'tan 3 kat, Adil fiyat farkından 2 kat önemli; Adil fiyat farkı Km'den ve Yaş'tan 2 kat önemli; Km ile Yaş eşit.</p>
+    <div class="table-wrap"><table>
+      <tr><th></th><th>Fiyat</th><th>Km</th><th>Yaş</th><th>Adil fark</th><th>Ağırlık</th></tr>
+      <tr><td>Fiyat</td><td>1</td><td>3</td><td>3</td><td>2</td><td class="good">0,455</td></tr>
+      <tr><td>Km</td><td>1/3</td><td>1</td><td>1</td><td>1/2</td><td>0,141</td></tr>
+      <tr><td>Yaş</td><td>1/3</td><td>1</td><td>1</td><td>1/2</td><td>0,141</td></tr>
+      <tr><td>Adil fark</td><td>1/2</td><td>2</td><td>2</td><td>1</td><td>0,263</td></tr>
+    </table></div>
+    <p>Ağırlık, her satırın geometrik ortalamasının toplama bölünmesiyle bulunur. Bu örnekte λ<sub>max</sub> = 4,0104, CI = (λ<sub>max</sub> − n)/(n − 1) = 0,0035, CR = CI/RI = 0,0035/0,90 = 0,0038.</p>
+    <div class="info-card">
+      <div class="title">Tutarlılık oranı (CR)</div>
+      <div class="desc">CR 0,10'un altındaysa cevaplar tutarlıdır. "Fiyat Km'den önemli, Km Yaş'tan önemli, Yaş Fiyat'tan önemli" gibi döngüsel cevaplar CR'yi yükseltir ve uygulama kullanıcıyı uyarır.</div>
+    </div>
+
+    <h2>Adım 3: TOPSIS ile Sıralama</h2>
+    <pre><code><span class="cm"># 1. Normalize et (vektör normu)</span>
+r_ij = x_ij / √(Σ x_ij²)
+<span class="cm"># 2. Ağırlıkla çarp</span>
+v_ij = w_j · r_ij
+<span class="cm"># 3. İdeal (A⁺) ve negatif ideal (A⁻) çözüm</span>
+<span class="cm">#    maliyet ölçütünde A⁺ = en küçük, fayda ölçütünde A⁺ = en büyük değer</span>
+<span class="cm"># 4. Uzaklıklar</span>
+d⁺ = √(Σ (v_ij − v_j⁺)²)      d⁻ = √(Σ (v_ij − v_j⁻)²)
+<span class="cm"># 5. Yakınlık skoru (0–1, 1 = ideale en yakın)</span>
+C_i = d⁻ / (d⁺ + d⁻)</code></pre>
+    <p>Skoru en yüksek ilan önerilir, ilk 10 ilan tabloda listelenir. "Neden bu ilan?" bölümü önerilen ilanın her ölçütte adayların yüzde kaçından daha iyi olduğunu yazar. Uygulamadaki "Yöntem adımları" bölümü bu beş adımın ara tablolarını gösterir.</p>
+
+    <h2>İki Koruma Kuralı</h2>
+    <div class="info-card">
+      <div class="title">Şüpheli ilan eşiği: %25</div>
+      <div class="desc">Fiyatı tahmini piyasa değerinin %25'inden fazla altında olan ilanlar elenir. Bu kadar büyük fark muhtemel hatalı fiyat sayılır. Tüm veride bu eşiğin üstünde 2.933 ilan var (yaklaşık %1,2).</div>
+    </div>
+    <div class="info-card">
+      <div class="title">Doyum noktası: %15</div>
+      <div class="desc">Adil fiyat farkı karar matrisinde en fazla %15 sayılır. Kırpma olmasa TOPSIS her zaman şüpheli eşiğe en yakın, yani en riskli ilanı birinci yapar. %15'in üstündeki ilanlar tabloda ⚠ ile işaretlenir.</div>
+    </div>
+
+    <h2>Adım 4: Duyarlılık Analizi</h2>
+    <p>Her ölçütün ağırlığı sırayla −%20, −%10, +%10 ve +%20 değiştirilir, kalan ağırlık diğer ölçütlere eski oranlarıyla dağıtılır ve TOPSIS yeniden çalıştırılır: 4 ölçüt × 4 değişim = 16 senaryo. Önerilen ilan senaryoların çoğunda birinci kalıyorsa karar sağlamdır. Değişiyorsa uygulama hangi ölçütün ağırlığına duyarlı olduğunu söyler.</p>
+
+    <h2>Kaynaklar</h2>
+    <p>Saaty, T. L. (1980). <em>The Analytic Hierarchy Process</em>. McGraw-Hill.<br>
+    Hwang, C.-L., Yoon, K. (1981). <em>Multiple Attribute Decision Making: Methods and Applications</em>. Springer.</p>
+  </div>
+
   <!-- UYGULAMA -->
   <div class="section" id="uygulama">
-    <div class="page-eyebrow">04 — Streamlit Uygulaması</div>
-    <h1 class="page-title">6 Sekme, Her Biri Ne Yapar?</h1>
-    <p class="page-lead"><code>app/panel.py</code> tek bir dosyada yazıldı. Streamlit'in sekme sistemiyle 6 analiz modülü oluşturuldu. Her sekme bağımsız bir analiz aracı.</p>
+    <div class="page-eyebrow">05 — Streamlit Uygulaması</div>
+    <h1 class="page-title">7 Sekme, Her Biri Ne Yapar?</h1>
+    <p class="page-lead"><code>app/panel.py</code> tek bir dosyada yazıldı. Streamlit'in sekme sistemiyle 7 sekme oluşturuldu: ilki karar desteği, diğer altısı bağımsız analiz araçları.</p>
 
     <div class="tab-grid">
+      <div class="tab-chip">
+        <div class="tc-head"><span class="tc-icon">🎯</span><span class="tc-name">Hangi İlanı Almalıyım?</span></div>
+        <div class="tc-desc">Kullanıcı kısıtlarını ve önceliklerini girer. AHP ölçüt ağırlıklarını, TOPSIS ilan sıralamasını hesaplar. Önerilen ilan, gerekçesi ve duyarlılık analizi gösterilir.</div>
+      </div>
       <div class="tab-chip">
         <div class="tc-head"><span class="tc-icon">🔍</span><span class="tc-name">Fiyat Tahmini</span></div>
         <div class="tc-desc">Kullanıcı marka/model/varyant + yıl/km/şehir/renk girer. LightGBM modeli çalışır. %80 güven aralığı ve hangi özelliğin fiyatı ne kadar etkilediği grafikte gösterilir.</div>
@@ -494,7 +581,7 @@ st.html(<span class="st">"""
 
   <!-- TEKNOLOJİLER -->
   <div class="section" id="teknoloji">
-    <div class="page-eyebrow">05 — Stack</div>
+    <div class="page-eyebrow">06 — Stack</div>
     <h1 class="page-title">Teknolojiler</h1>
     <p class="page-lead">Her kütüphane belirli bir görevi için seçildi. "Popüler olduğu için" değil, "bu işi en iyi o yapıyor" mantığıyla.</p>
 
@@ -533,7 +620,7 @@ st.html(<span class="st">"""
         <div class="tech-badge">Streamlit 1.66</div>
         <div class="tech-info">
           <div class="ti-name">Web arayüzü çatısı</div>
-          <div class="ti-desc">Python kodu doğrudan web uygulamasına dönüşüyor — HTML/JS yazmadan. <code>st.tabs()</code>, <code>st.selectbox()</code>, <code>st.columns()</code> ile 6 sekmeli arayüz oluşturuldu.</div>
+          <div class="ti-desc">Python kodu doğrudan web uygulamasına dönüşüyor — HTML/JS yazmadan. <code>st.tabs()</code>, <code>st.selectbox()</code>, <code>st.columns()</code> ile 7 sekmeli arayüz oluşturuldu.</div>
           <div class="ti-why">Veri bilimciler için ideal: frontend bilgisi gerekmez, deploy kolay.</div>
         </div>
       </div>
@@ -557,7 +644,7 @@ st.html(<span class="st">"""
 
   <!-- DEPLOY -->
   <div class="section" id="deploy">
-    <div class="page-eyebrow">06 — Yayına Alma</div>
+    <div class="page-eyebrow">07 — Yayına Alma</div>
     <h1 class="page-title">Deploy: Nasıl Canlıya Alındı?</h1>
     <p class="page-lead">Streamlit Cloud, GitHub reposuna bağlı ücretsiz bir hosting hizmeti. Push yaptığında otomatik yeniden deploy ediyor.</p>
 
@@ -615,7 +702,8 @@ numpy==<span class="nm">2.0.2</span>
       <tr><td>Veri</td><td>pandas + temizle.py</td><td>Ham CSV → temiz DataFrame</td></tr>
       <tr><td>Model</td><td>LightGBM</td><td>Fiyat tahmini (R²=0.968)</td></tr>
       <tr><td>Grafik</td><td>Altair</td><td>İnteraktif görselleştirme</td></tr>
-      <tr><td>Arayüz</td><td>Streamlit</td><td>6 sekmeli web uygulaması</td></tr>
+      <tr><td>Karar</td><td>karar.py (numpy)</td><td>AHP ağırlıkları + TOPSIS sıralaması</td></tr>
+      <tr><td>Arayüz</td><td>Streamlit</td><td>7 sekmeli web uygulaması</td></tr>
       <tr><td>İkon</td><td>Pillow</td><td>OP favicon çalışma zamanında üretilir</td></tr>
       <tr><td>Kaynak kod</td><td>GitHub</td><td>Versiyon kontrolü + deploy tetikleyicisi</td></tr>
       <tr><td>Hosting</td><td>Streamlit Cloud</td><td>Ücretsiz canlı link</td></tr>

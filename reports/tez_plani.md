@@ -1,8 +1,9 @@
-# Türkiye İkinci El Otomobil Piyasasında Fiyat Analizi ve Tahmin Modeli — Tez Planı
+# Türkiye İkinci El Otomobil Piyasasında Fiyat Tahmini ve Çok Ölçütlü İlan Önerisi — Rapor Planı
 
 ## 1. Giriş
 - Problem nedir? Alıcı ve satıcı adil fiyatı bilmiyor; piyasada bilgi asimetrisi var.
 - Neden önemli? Enflasyonist ortamda doğru fiyatlama ihtiyacı.
+- Karar problemi: bütçesi ve öncelikleri belli bir alıcı, binlerce ilan arasından hangisini seçmeli?
 
 ## 2. Literatür
 - (Doldurulacak: ikinci el araç fiyat tahmini üzerine 3–5 çalışma. Örnek: arabam.com verisiyle regresyon ve ağaç tabanlı modelleri karşılaştıran yüksek lisans tezi, MEF Üniversitesi, 2018.)
@@ -24,12 +25,32 @@
 - Modelleme: taban çizgisi (yalnızca model yılı), Linear Regression, Random Forest, XGBoost/LightGBM; hedef `log_price`
 - Yorumlama: SHAP
 - Ölçüm: MAE, RMSE, R² (log ve TL cinsinden)
+- Çok ölçütlü karar verme (`src/karar.py`):
+  - Ölçütler: Fiyat, Km, Yaş (maliyet) ve Adil fiyat farkı (fayda). Adil fiyat farkı = (model tahmini − ilan fiyatı) / model tahmini.
+  - AHP (Saaty, 1980): 6 ikili karşılaştırma, satır geometrik ortalamasıyla ağırlık, tutarlılık oranı (CR ≤ 0,10).
+  - TOPSIS (Hwang ve Yoon, 1981): vektör normalizasyonu, ideal ve negatif ideal çözüme uzaklık, yakınlık skoru.
+  - Koruma kuralları: piyasa değerinin %25'inden fazla altındaki ilanlar elenir; adil fiyat farkı %15'te doyar.
+  - Duyarlılık analizi: her ölçütün ağırlığı ±%10 ve ±%20 değiştirilir (16 senaryo), birinci ilanın değişip değişmediğine bakılır.
 
 ## 5. Bulgular
-- (Modelleme sonrası doldurulacak.)
+Test kümesi 50.191 ilan (rastgele %20 ayrım). Kaynak: `model_sonuclari.csv`.
+
+| Model | R² (log) | MAE (TL) | Ortanca hata |
+|---|---:|---:|---:|
+| Taban (yalnızca yıl) | 0,549 | 385.386 | %24,5 |
+| Doğrusal (Ridge) | 0,944 | 121.870 | %8,4 |
+| Random Forest | 0,965 | 83.750 | %6,3 |
+| LightGBM | 0,968 | 79.578 | %5,9 |
+
+- LightGBM en düşük hatayı verdi ve uygulamada kullanılıyor.
+- Karar sekmesi, varsayılan ayarlarla (bütçe 1.000.000 TL, 2016–2025, en çok 150.000 km, eşit ağırlık) 18.584 aday arasından öneri yapıyor; 229 ilan şüpheli eşiğine takılıp eleniyor. Bu senaryoda önerilen ilan 16 duyarlılık senaryosunun 13'ünde birinci kalıyor.
+- (Doldurulacak: özellik önemleri ve SHAP bulguları, şehir etkisi, değer kaybı profilleri.)
 
 ## 6. Uygulama
-- Streamlit ile anlık fiyat tahmini yapan panel.
+- Streamlit ile 7 sekmeli web uygulaması (`app/panel.py`).
+- "Hangi İlanı Almalıyım?" sekmesi: kısıtlar, AHP karşılaştırmaları, TOPSIS önerisi, "neden bu ilan" açıklaması, duyarlılık analizi ve yöntemin ara tabloları.
+- Diğer sekmeler: fiyat tahmini, değer kaybı, fırsat dedektörü, piyasa genel bakış, en iyi fırsatlar, marka karşılaştırma.
+- Testler: `tests/` altında 70 test (özellikler, karar modülü, panel).
 
 ## 7. Sonuç
 - (Doldurulacak.)
@@ -39,3 +60,9 @@
 2. Hangi makine öğrenmesi modeli fiyatı en düşük hatayla tahmin ediyor?
 3. Marka ve model bazında yaş–fiyat (değer kaybı) profili nasıl değişiyor?
 4. Şehir, diğer özellikler sabitken fiyatı anlamlı biçimde etkiliyor mu?
+5. Alıcının öncelikleri (fiyat, km, yaş, adil fiyat farkı) değiştiğinde önerilen ilan nasıl değişiyor; öneri ağırlıklardaki küçük değişikliklere karşı sağlam mı?
+
+## Kaynaklar
+- Saaty, T. L. (1980). *The Analytic Hierarchy Process*. McGraw-Hill.
+- Hwang, C.-L., Yoon, K. (1981). *Multiple Attribute Decision Making: Methods and Applications*. Springer.
+- (Doldurulacak: ikinci el araç fiyat tahmini çalışmaları, bkz. Bölüm 2.)

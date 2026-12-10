@@ -202,6 +202,30 @@ st.html("""<style>
   }
   .mc-card:hover .mc-tip { display: block; }
 
+  /* ── Karar sekmesi: adım kartları ve öneri kartı ────────────────────── */
+  .adim-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin: .6rem 0 .4rem; }
+  @media (max-width: 640px) { .adim-row { grid-template-columns: repeat(2, 1fr); } }
+  .adim {
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 10px; padding: .7rem .8rem;
+  }
+  .adim-no {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.5rem; height: 1.5rem; border-radius: 50%;
+    background: #38bdf8; color: #0f172a; font-weight: 700; font-size: .8rem;
+  }
+  .adim-baslik { font-weight: 700; color: #f1f5f9; font-size: .92rem; margin: .4rem 0 .2rem; }
+  .adim-metin  { font-size: .78rem; color: #94a3b8; line-height: 1.45; }
+  .adim-yontem { font-size: .7rem; color: #38bdf8; margin-top: .35rem; font-weight: 600; letter-spacing: .03em; }
+  .oneri-kart {
+    background: linear-gradient(135deg, rgba(34,197,94,.14), rgba(56,189,248,.08));
+    border: 1px solid rgba(34,197,94,.45); border-radius: 12px;
+    padding: 1rem 1.2rem; margin: .5rem 0 .2rem;
+  }
+  .oneri-etiket { font-size: .78rem; color: #86efac; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .oneri-ad     { font-size: 1.5rem; font-weight: 800; color: #f1f5f9; line-height: 1.2; margin-top: .2rem; }
+  .oneri-alt    { font-size: .85rem; color: #94a3b8; margin-top: .25rem; }
+
   /* ── Tab bar ────────────────────────────────────────────────────────── */
   .stTabs [data-baseweb="tab-list"] {
     border-bottom: 1px solid rgba(255,255,255,.09) !important;
@@ -301,7 +325,7 @@ st.html("""<style>
   }
 
   /* ── Caption ────────────────────────────────────────────────────────── */
-  [data-testid="stCaptionContainer"] p { color: #475569 !important; }
+  [data-testid="stCaptionContainer"] p { color: #94a3b8 !important; }
 
   /* ── Expander ───────────────────────────────────────────────────────── */
   [data-testid="stExpander"] {
@@ -326,8 +350,8 @@ st.markdown("""
     </svg>
     OtoPuls
   </h1>
-  <p>Türkiye ikinci el otomobil piyasasını yapay zeka ile analiz et.<br>
-     Fiyat tahmini · Değer kaybı · Fırsat dedektörü · Piyasa analizi · En iyi fırsatlar · Marka karşılaştırma</p>
+  <p>Türkiye ikinci el otomobil piyasasını yapay zeka ile analiz et, hangi ilanı alacağına karar ver.<br>
+     Karar desteği (AHP + TOPSIS) · Fiyat tahmini · Değer kaybı · Fırsat dedektörü · Piyasa analizi · En iyi fırsatlar · Marka karşılaştırma</p>
   <div class="badges">
     <span class="badge">250.955 ilan</span>
     <span class="badge">R² = 0.97</span>
@@ -350,6 +374,14 @@ tab0, tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
 # ════════════════════════════════════════════════════════════════════════════
 #  TAB 0 — Hangi İlanı Almalıyım? (AHP + TOPSIS)
 # ════════════════════════════════════════════════════════════════════════════
+ADIMLAR = [
+    (1, "Kısıtlarını gir", "Bütçe, model yılı, km, marka ve yakıt. Uymayan ilanlar elenir.", "FİLTRE"),
+    (2, "Önceliklerini söyle", "Ölçütleri ikişer ikişer karşılaştır. Hangisi senin için daha önemli?", "AHP"),
+    (3, "Öneriyi gör", "Kalan ilanlar ideal ilana yakınlığına göre sıralanır, en iyisi önerilir.", "TOPSIS"),
+    (4, "Sağlamlığı kontrol et", "Önceliklerin biraz değişse öneri değişir mi?", "DUYARLILIK ANALİZİ"),
+]
+
+
 @st.cache_data(show_spinner="Adaylar değerlendiriliyor…", max_entries=32)
 def karar_adaylari(_veri, _lgbm, _kategoriler, _ozellikler,
                    butce, markalar, yil_min, yil_max, km_max, yakitlar):
@@ -369,7 +401,23 @@ def _binlik(x): return f"{int(x):,}".replace(",", ".")
 
 with tab0:
     st.subheader("Hangi İlanı Almalıyım?")
-    st.write("Bütçeni ve önceliklerini söyle; AHP ile kriter ağırlıklarını, TOPSIS ile ilanların sıralamasını hesaplayalım.")
+    st.write("Bütçeni ve önceliklerini söyle, sana uyan ilanı önerelim. Dört adımda çalışır:")
+    st.markdown(
+        '<div class="adim-row">'
+        + "".join(
+            f'<div class="adim"><span class="adim-no">{no}</span>'
+            f'<div class="adim-baslik">{baslik}</div><div class="adim-metin">{metin}</div>'
+            f'<div class="adim-yontem">{yontem}</div></div>'
+            for no, baslik, metin, yontem in ADIMLAR)
+        + "</div>", unsafe_allow_html=True)
+    with st.expander("Ölçütler ne anlama geliyor?"):
+        st.markdown(
+            "İlanlar dört ölçüte göre karşılaştırılır:\n"
+            "- **Fiyat**: ilan fiyatı. Düşük olan iyidir.\n"
+            "- **Km**: aracın kilometresi. Düşük olan iyidir.\n"
+            "- **Yaş**: aracın yaşı. Düşük olan iyidir.\n"
+            "- **Adil fiyat farkı**: ilan, modelin tahmin ettiği piyasa değerinin yüzde kaç altında. "
+            "Yüksek olan iyidir. Örnek: piyasa değeri 1.000.000 TL, ilan 900.000 TL ise fark %10.")
 
     if eksik_dosyalar:
         st.warning("Model dosyaları bulunamadı: " + ", ".join(eksik_dosyalar) + ".")
@@ -379,20 +427,21 @@ with tab0:
         # ── 1) Filtreler ────────────────────────────────────────────────────
         st.markdown("##### 1 · Kısıtların")
         y_min, y_max = int(veri["year"].min()), int(veri["year"].max())
-        c1, c2, c3, c4, c5 = st.columns(5)
+        c1, c2, c3 = st.columns(3)
         with c1:
             butce = st.number_input("Bütçe (TL)", min_value=0, value=1_000_000, step=50_000, key="k0_butce")
         with c2:
-            marka_listesi = sorted(veri["brand"].unique(), key=marka_ad)
-            k0_markalar = st.multiselect("Marka (boş = hepsi)", marka_listesi,
-                                         format_func=marka_ad, key="k0_marka")
-        with c3:
             k0_yil = st.slider("Model yılı", y_min, y_max, (max(y_min, y_max - 9), y_max), key="k0_yil")
+        with c3:
+            k0_km = st.slider("En çok km", 0, 300_000, 150_000, step=5_000, key="k0_km")
+        c4, c5 = st.columns(2)
         with c4:
-            k0_km = st.slider("Maks. km", 0, 300_000, 150_000, step=5_000, key="k0_km")
+            marka_listesi = sorted(veri["brand"].unique(), key=marka_ad)
+            k0_markalar = st.multiselect("Marka (boş = hepsi)", marka_listesi, format_func=marka_ad,
+                                         placeholder="Bütün markalar", key="k0_marka")
         with c5:
             k0_yakit = st.multiselect("Yakıt (boş = hepsi)", sorted(veri["yakit_tipi"].unique()),
-                                      key="k0_yakit")
+                                      placeholder="Bütün yakıt tipleri", key="k0_yakit")
 
         # ── 2) AHP ──────────────────────────────────────────────────────────
         st.markdown("##### 2 · Önceliklerin (ikili karşılaştırma)")
@@ -484,11 +533,13 @@ with tab0:
                                "dolandırıcılık).")
                 st.caption(f"Piyasa değerinin altında olmak en fazla %{ADIL_FARK_DOYUM * 100:.0f} seviyesine kadar puan "
                            "getirir (doyum noktası); bunun üstündeki ilanlar tabloda ⚠ ile işaretlenir.")
+                st.markdown(
+                    '<div class="oneri-kart"><div class="oneri-etiket">Önceliklerine en uygun ilan</div>'
+                    f'<div class="oneri-ad">{arac_adi(en)} ({int(en["year"])})</div>'
+                    f'<div class="oneri-alt">{_binlik(en["km"])} km · {en["city"]}</div></div>',
+                    unsafe_allow_html=True)
                 metric_row([
-                    {"label": "En iyi ilan", "value": f"{arac_adi(en)} ({int(en['year'])})"},
-                    {"label": "İlan fiyatı", "value": _tl_tam(en["price"]),
-                     "delta": f"{int(en['km']):,} km · {en['city']}".replace(",", "."),
-                     "delta_color": "off"},
+                    {"label": "İlan fiyatı", "value": _tl_tam(en["price"])},
                     {"label": "Tahmini piyasa değeri", "value": tl(en["tahmin"]),
                      "delta": f"{en['adil_fark'] * 100:+.0f}% adil fark"
                               + (" · ⚠ kontrol et" if en["adil_fark"] > ADIL_FARK_DOYUM else ""),
@@ -538,7 +589,7 @@ with tab0:
                     alt.Chart(sk)
                     .mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
                     .encode(x=alt.X("Skor:Q", scale=alt.Scale(domain=[0, 1])),
-                            y=alt.Y("İlan:N", sort=None, title=""),
+                            y=alt.Y("İlan:N", sort=None, title="", axis=alt.Axis(labelLimit=280)),
                             color=alt.value("#22c55e"),
                             tooltip=["İlan:N", alt.Tooltip("Skor:Q", format=".3f")])
                     .properties(height=300)
@@ -570,12 +621,14 @@ with tab0:
 
                 dy_tablo = dy.assign(
                     Senaryo=[senaryo_ad(o) for o in dy["Değişim"]],
-                    Sonuç=[("✓ aynı" if a else "✗ değişti") + f" · ilk {ilk3}'te {o}/{ilk3} ortak"
+                    Sonuç=[("✓ aynı" if a else "✗ değişti") + f" · {o}/{ilk3}"
                            for a, o in zip(dy["En iyi aynı"], dy["İlk 3 ortak"])],
                 ).pivot(index="Kriter", columns="Senaryo", values="Sonuç")
                 dy_tablo = dy_tablo.reindex(index=KRITERLER,
                                             columns=[senaryo_ad(o) for o in (-0.2, -0.1, 0.1, 0.2)])
                 st.dataframe(dy_tablo, use_container_width=True)
+                st.caption(f"Sütunlar ağırlıktaki değişimi gösterir. ✓ aynı: önerilen ilan birinci kaldı. "
+                           f"✗ değişti: başka ilan birinci oldu. Kesir: ilk {ilk3} ilandan kaçı yerinde kaldı.")
 
                 # ── Yöntem adımları ─────────────────────────────────────────
                 with st.expander("Yöntem adımları (AHP + TOPSIS hesabı)"):

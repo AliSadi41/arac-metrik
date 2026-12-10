@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  Türkiye ikinci el otomobil piyasasını makine öğrenmesi ile derinlemesine analiz eden interaktif portföy projesi.<br>
-  250 bin+ ilan · LightGBM (R²=0.97, ortanca hata %5.9) · 6 analiz sekmesi · Hover tooltip detayları
+  Türkiye ikinci el otomobil piyasasını makine öğrenmesiyle analiz eden ve hangi ilanın alınacağını öneren karar destek uygulaması.<br>
+  250 bin+ ilan · LightGBM (R²=0.97, ortanca hata %5.9) · AHP + TOPSIS ile ilan önerisi · 7 sekme
 </p>
 
 ---
@@ -23,12 +23,39 @@
 
 | Sekme | Ne yapar |
 |---|---|
+| 🎯 **Hangi İlanı Almalıyım?** | Bütçe ve filtreleri gir, ölçütleri ikişer ikişer karşılaştır → AHP ağırlıkları, TOPSIS sıralaması, önerilen ilan, "neden bu ilan" açıklaması ve duyarlılık analizi |
 | 🔍 **Fiyat Tahmini** | Marka / model / varyant + yıl / km / şehir / renk gir → LightGBM tahmini + %80 güven aralığı + özellik katkı grafiği |
 | 📉 **Değer Kaybı** | Seçilen araç için yıl bazında medyan fiyat eğrisi; q25–q75 bant, toplam ve yıllık kayıp metrikleri |
 | 💡 **Fırsat Dedektörü** | İlan fiyatını gir → benzer araçların dağılımına karşı fırsat skoru (Harika Fırsat → Pahalı) |
 | 📊 **Piyasa Genel Bakış** | 250 bin ilanın marka / yakıt / yıl / şehir dağılımı; interaktif grafikler |
 | 🏆 **En İyi Fırsatlar** | Piyasa ortancasından ≥%15 ucuz ilanlar; marka/indirim filtresi, hover tooltip detayları |
 | ✨ **Karşılaştırma** | Birden fazla marka için yıl bazında fiyat eğrilerini yan yana karşılaştır |
+
+---
+
+## Karar Desteği: AHP + TOPSIS
+
+İlk sekme çok ölçütlü karar verme yöntemiyle çalışır ve kullanıcıya tek bir ilan önerir. Akış dört adımdır:
+
+1. **Kısıtlar.** Bütçe, model yılı, en çok km, marka ve yakıt tipine uymayan ilanlar elenir. Kalan ilan sayısı 20.000'i aşarsa sabit tohumla 20.000 ilan örneklenir.
+2. **Öncelikler (AHP).** Dört ölçüt ikişer ikişer karşılaştırılır (6 soru, Saaty 1–9 ölçeği). İkili karşılaştırma matrisinin satırlarının geometrik ortalamasından ağırlıklar çıkar. Tutarlılık oranı (CR) hesaplanır, 0,10'u aşarsa kullanıcı uyarılır.
+3. **Öneri (TOPSIS).** Karar matrisi vektör normuyla normalize edilir, ağırlıklarla çarpılır, her ilanın ideal ve negatif ideal çözüme uzaklığı bulunur. Yakınlık skoru en yüksek ilan önerilir, ilk 10 ilan tabloda gösterilir.
+4. **Duyarlılık analizi.** Her ölçütün ağırlığı ±%10 ve ±%20 değiştirilip TOPSIS yeniden çalıştırılır (16 senaryo). Önerilen ilanın kaç senaryoda birinci kaldığı raporlanır.
+
+| Ölçüt | Yön | Açıklama |
+|---|---|---|
+| Fiyat | Maliyet (düşük iyi) | İlan fiyatı |
+| Km | Maliyet | Aracın kilometresi |
+| Yaş | Maliyet | Referans yılı − model yılı |
+| Adil fiyat farkı | Fayda (yüksek iyi) | (model tahmini − ilan fiyatı) / model tahmini |
+
+Adil fiyat farkı, LightGBM modelinin tahmin ettiği piyasa değerine dayanır; fiyat tahmini modeli karar matrisinin bir sütununu besler.
+
+İki koruma kuralı vardır. Fiyatı tahmini piyasa değerinin %25'inden fazla altında olan ilanlar şüpheli sayılıp elenir (muhtemel hatalı fiyat). Adil fiyat farkı %15'te doyar; bunun üstündeki fark ek puan getirmez, aksi halde TOPSIS her zaman en riskli ilanı öne çıkarır.
+
+Kod `src/karar.py` içindedir (Streamlit'e bağımlı değildir), testleri `tests/test_karar.py` içindedir. Uygulamadaki "Yöntem adımları" bölümü ikili karşılaştırma matrisini, normalize ve ağırlıklı matrisleri, ideal çözümleri ve uzaklıkları adım adım gösterir.
+
+Kaynaklar: Saaty, T. L. (1980). *The Analytic Hierarchy Process*. McGraw-Hill. · Hwang, C.-L., Yoon, K. (1981). *Multiple Attribute Decision Making: Methods and Applications*. Springer.
 
 ---
 
@@ -70,6 +97,9 @@ python src/temizle.py             # data/processed/arac_temiz_v3.csv
 
 # 4. Uygulamayı başlat
 streamlit run app/panel.py        # http://localhost:8501
+
+# 5. Testler (isteğe bağlı)
+pytest
 ```
 
 macOS/Linux: `python3.12 -m venv .venv` ve `source .venv/bin/activate`.
@@ -79,13 +109,13 @@ macOS/Linux: `python3.12 -m venv .venv` ve `source .venv/bin/activate`.
 ## Klasör Yapısı
 
 ```
-app/         panel.py — Streamlit uygulaması (6 sekme)
-src/         temizle.py · ozellikler.py
+app/         panel.py — Streamlit uygulaması (7 sekme)
+src/         temizle.py · ozellikler.py · karar.py (AHP, TOPSIS, duyarlılık)
 models/      lgbm_model.txt · lgbm_meta.json · katalog.csv
 data/        raw/ [git dışı] · processed/ · archive/ [git dışı]
 notebooks/   01_ham_veri → 05_modelleme
-tests/       test_ozellikler.py
-reports/     veri_kaynagi.md · temizleme_kararlari.md
+tests/       test_ozellikler.py · test_karar.py · test_panel_smoke.py
+reports/     veri_kaynagi.md · temizleme_kararlari.md · tez_plani.md
 ```
 
 ---
@@ -103,7 +133,9 @@ reports/     veri_kaynagi.md · temizleme_kararlari.md
 - Hasar/boya geçmişi, vites tipi ve ilan tarihi modelde yer almıyor
 - Yakıt tipi `variant` metninden türetilmiş; ~%26 ilanda belirlenemedi
 - Kilometre 300.000'de kırpılmış
+- Karar sekmesi dört ölçütle çalışır; hasar kaydı gibi veride olmayan ölçütler karara giremez
+- Öneri ilan verisinin kesit tarihine aittir; ilanların hâlâ yayında olduğu anlamına gelmez
 
 ---
 
-> **Not:** Bu proje eğitim/portföy amaçlıdır; yatırım tavsiyesi değildir.
+> **Not:** Bu proje eğitim amaçlıdır; yatırım tavsiyesi değildir.
