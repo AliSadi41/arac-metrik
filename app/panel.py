@@ -396,19 +396,19 @@ with tab0:
 
         # ── 2) AHP ──────────────────────────────────────────────────────────
         st.markdown("##### 2 · Önceliklerin (ikili karşılaştırma)")
-        st.caption(f"{len(KRITERLER)} ölçütü ikişer ikişer karşılaştırıyorsun: toplam 6 soru, "
-                   "her ölçütün 3 kez geçmesi normal (AHP yöntemi). Kaydırıcıyı daha önemli "
-                   "bulduğun ölçüte doğru çek: ortası \"Eşit\", uçlar \"9 kat önemli\".")
         SAATY = [9, 8, 7, 6, 5, 4, 3, 2]
         cevaplar = {}
         ciftler = [(i, j) for i in range(len(KRITERLER)) for j in range(i + 1, len(KRITERLER))]
+        st.caption(f"{len(KRITERLER)} ölçütü ikişer ikişer karşılaştırıyorsun: toplam {len(ciftler)} soru, "
+                   f"her ölçütün {len(KRITERLER) - 1} kez geçmesi normal (AHP yöntemi). Kaydırıcıyı daha "
+                   "önemli bulduğun ölçüte doğru çek: ortası \"Eşit\", uçlar \"9 kat önemli\".")
         for n, (i, j) in enumerate(ciftler, start=1):
             A_ad, B_ad = KRITERLER[i], KRITERLER[j]
             secenekler = ([(f"{v} kat {A_ad} önemli", float(v)) for v in SAATY]
                           + [("Eşit", 1.0)]
                           + [(f"{v} kat {B_ad} önemli", 1.0 / v) for v in reversed(SAATY)])
             c_no, c_sol, c_kay, c_sag = st.columns([0.5, 1.6, 5, 1.6], vertical_alignment="bottom")
-            c_no.markdown(f"<div style='color:#94a3b8;padding-bottom:.6rem'>{n}/6</div>",
+            c_no.markdown(f"<div style='color:#94a3b8;padding-bottom:.6rem'>{n}/{len(ciftler)}</div>",
                           unsafe_allow_html=True)
             c_sol.markdown(f"<div style='text-align:right;font-weight:600;padding-bottom:.6rem'>"
                            f"{A_ad}</div>", unsafe_allow_html=True)
@@ -428,13 +428,13 @@ with tab0:
         with g1:
             w_df = pd.DataFrame({"Kriter": KRITERLER, "Ağırlık": w})
             w_taban = alt.Chart(w_df).encode(
-                x=alt.X("Ağırlık:Q", axis=alt.Axis(format=".0%"), scale=alt.Scale(domain=[0, 1])),
+                x=alt.X("Ağırlık:Q", axis=alt.Axis(format=".0%"), scale=alt.Scale(domain=[0, 1.1])),
                 y=alt.Y("Kriter:N", sort=KRITERLER, title=""),
                 tooltip=["Kriter:N", alt.Tooltip("Ağırlık:Q", format=".1%")],
             )
             w_chart = (
                 w_taban.mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color="#38bdf8")
-                + w_taban.mark_text(align="left", dx=4, color="#e2e8f0")
+                + w_taban.mark_text(align="left", dx=4, color="#94a3b8")
                          .encode(text=alt.Text("Ağırlık:Q", format=".0%"))
             ).properties(height=170)
             st.altair_chart(w_chart, use_container_width=True)
@@ -455,7 +455,9 @@ with tab0:
         else:
             kdf, X = karar_matrisi(adaylar)
             if len(kdf) == 0:
-                st.warning(UYARI_BOS)
+                st.warning(f"Filtreye uyan {_binlik(len(adaylar))} ilanın hepsi, fiyatı tahmini piyasa "
+                           f"değerinin %{SUPHELI_ESIK * 100:.0f} veya daha fazla altında olduğu için şüpheli "
+                           "sayılıp elendi. Bütçeyi ya da filtreleri genişletin.")
             else:
                 if len(kdf) < 5:
                     st.warning(f"Yalnızca {len(kdf)} aday ilan bulundu; karşılaştırma sınırlı olabilir. "
@@ -498,13 +500,15 @@ with tab0:
                 st.caption("Piyasa değerinin çok altındaki ilanları satın almadan önce ayrıca kontrol edin.")
 
                 # Neden bu ilan? — her kriterde en iyi ilanın adaylar arasındaki yeri
-                konum = aday_konumu(X, ilk[0], YONLER)
+                X_gercek = X.copy()
+                X_gercek[:, 3] = kdf["adil_fark"].to_numpy()  # açıklamada doyumsuz gerçek değer
+                konum = aday_konumu(X_gercek, ilk[0], YONLER)
                 af = en["adil_fark"] * 100
                 af_metin = (f"piyasa değerinin %{abs(af):.0f} {'altında' if af >= 0 else 'üstünde'}")
                 aciklama = {
                     "Fiyat": (f"{_tl_tam(en['price'])}", "daha ucuz"),
                     "Km": (f"{int(en['km']):,} km".replace(",", "."), "daha az km'li"),
-                    "Yaş": (f"{int(en['yas'])} yaşında", "daha yeni"),
+                    "Yaş": ((f"{int(en['yas'])} yaşında" if int(en['yas']) > 0 else "bu yılın modeli"), "daha yeni"),
                     "Adil fiyat farkı": (af_metin, "daha avantajlı"),
                 }
                 satirlar = []
@@ -551,19 +555,26 @@ with tab0:
                     st.success(f"Önerilen ilan {len(dy)} senaryonun hepsinde birinci kaldı: "
                                "karar, ağırlıklardaki küçük değişikliklere karşı sağlam.")
                 else:
-                    hassas = dy.loc[~dy["En iyi aynı"], "Kriter"].unique()
+                    degisen = (~dy["En iyi aynı"]).groupby(dy["Kriter"]).sum()
+                    degisen = degisen[degisen > 0].sort_values(ascending=False, kind="stable")
+                    en_hassas = degisen[degisen == degisen.max()].index.tolist()
+                    detay = ", ".join(f"{k} ({int(v)} senaryoda)" for k, v in degisen.items())
                     st.info(f"Önerilen ilan {len(dy)} senaryonun {ayni} tanesinde birinci kaldı. "
-                            + (f"Sonuç en çok {hassas[0]} ağırlığına duyarlı. Bu kriterdeki "
-                               if len(hassas) == 1 else
-                               f"Sonuç en çok şu kriterlerin ağırlığına duyarlı: {', '.join(hassas)}. Bu kriterlerdeki ")
-                            + "tercihinden emin değilsen ilk sıradaki birkaç ilanı birlikte değerlendir.")
+                            f"Birincinin değiştiği kriterler: {detay}. Sonuç en çok "
+                            f"{' ve '.join(en_hassas)} ağırlığına duyarlı; bu tercihinden emin değilsen "
+                            "ilk sıradaki birkaç ilanı birlikte değerlendir.")
+                ilk3 = min(3, len(kdf))
+
+                def senaryo_ad(o):
+                    return f"{'+' if o > 0 else '−'}%{abs(o) * 100:.0f}"
+
                 dy_tablo = dy.assign(
-                    Senaryo=[f"{o:+.0%}" for o in dy["Değişim"]],
-                    Sonuç=[("✓ aynı" if a else "✗ değişti") + f" · ilk 3'te {o}/3 ortak"
+                    Senaryo=[senaryo_ad(o) for o in dy["Değişim"]],
+                    Sonuç=[("✓ aynı" if a else "✗ değişti") + f" · ilk {ilk3}'te {o}/{ilk3} ortak"
                            for a, o in zip(dy["En iyi aynı"], dy["İlk 3 ortak"])],
                 ).pivot(index="Kriter", columns="Senaryo", values="Sonuç")
                 dy_tablo = dy_tablo.reindex(index=KRITERLER,
-                                            columns=[f"{o:+.0%}" for o in (-0.2, -0.1, 0.1, 0.2)])
+                                            columns=[senaryo_ad(o) for o in (-0.2, -0.1, 0.1, 0.2)])
                 st.dataframe(dy_tablo, use_container_width=True)
 
                 # ── Yöntem adımları ─────────────────────────────────────────
@@ -578,8 +589,12 @@ with tab0:
                              f"CR = {ahp['cr']:.4f} (CR ≤ 0.10 ise tutarlı)")
                     st.markdown("**3) Karar matrisi** (sıralamadaki ilk 10 ilan)")
                     ad_idx = [f"{n}. ilan" for n in range(1, len(ilk) + 1)]
-                    st.dataframe(pd.DataFrame(X[ilk], index=ad_idx, columns=KRITERLER).round(3),
-                                 use_container_width=True)
+                    km_df = pd.DataFrame(X[ilk], index=ad_idx, columns=KRITERLER).round(3)
+                    km_df["(gerçek adil fark)"] = kdf["adil_fark"].to_numpy()[ilk].round(3)
+                    st.dataframe(km_df, use_container_width=True)
+                    st.caption(f"Adil fiyat farkı sütunu doyum noktası nedeniyle en fazla "
+                               f"{ADIL_FARK_DOYUM:.2f} değerini alır; TOPSIS bu kırpılmış değeri kullanır. "
+                               "Gerçek değer son sütunda gösterilmiştir (hesaba girmez).")
                     st.markdown("**4) Normalize matris (vektör normu) ve ağırlıklı normalize matris**")
                     st.caption("Normalize: r_ij = x_ij / √(Σ x_ij²) · Ağırlıklı: v_ij = w_j · r_ij")
                     st.caption(f"Kare toplamları ve karekök, tüm {_binlik(len(kdf))} aday ilan üzerinden "

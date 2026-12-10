@@ -151,3 +151,13 @@ def test_aday_konumu_maliyet_ve_fayda():
 
 def test_aday_konumu_tek_aday():
     assert np.allclose(aday_konumu(np.array([[1.0, 2.0]]), 0, [-1, 1]), [1.0, 1.0])
+
+
+def test_agirlik_kaydir_bir_ustune_cikmaz():
+    y = agirlik_kaydir(np.array([0.9, 0.1]), 0, 0.2)
+    assert y[0] == pytest.approx(1.0) and y[1] == pytest.approx(0.0)
+
+
+def test_aday_konumu_esitlik_gecmek_sayilmaz():
+    X = np.array([[100.0], [100.0], [200.0]])
+    assert np.allclose(aday_konumu(X, 0, [-1]), [0.5])  # eşit olanı geçmez, pahalı olanı geçer

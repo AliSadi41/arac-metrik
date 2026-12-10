@@ -63,3 +63,8 @@ def test_neden_bu_ilan_ve_duyarlilik_gosterilir():
     assert any("duyarlılık analizi" in m for m in metinler)
     kutular = [b.value for b in at.success] + [b.value for b in at.info]
     assert any("senaryo" in k for k in kutular)
+
+
+def test_supheli_eleme_notu_gosterilir():
+    at = _ac()
+    assert any("elendi" in c.value for c in at.caption)
