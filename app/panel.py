@@ -553,8 +553,10 @@ with tab0:
                 else:
                     hassas = dy.loc[~dy["En iyi aynı"], "Kriter"].unique()
                     st.info(f"Önerilen ilan {len(dy)} senaryonun {ayni} tanesinde birinci kaldı. "
-                            f"Sonuç en çok şu kriterin ağırlığına duyarlı: {', '.join(hassas)}. "
-                            "Bu kriterdeki tercihinden emin değilsen ilk sıradaki birkaç ilanı birlikte değerlendir.")
+                            + (f"Sonuç en çok {hassas[0]} ağırlığına duyarlı. Bu kriterdeki "
+                               if len(hassas) == 1 else
+                               f"Sonuç en çok şu kriterlerin ağırlığına duyarlı: {', '.join(hassas)}. Bu kriterlerdeki ")
+                            + "tercihinden emin değilsen ilk sıradaki birkaç ilanı birlikte değerlendir.")
                 dy_tablo = dy.assign(
                     Senaryo=[f"{o:+.0%}" for o in dy["Değişim"]],
                     Sonuç=[("✓ aynı" if a else "✗ değişti") + f" · ilk 3'te {o}/3 ortak"
