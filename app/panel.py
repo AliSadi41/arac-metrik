@@ -400,39 +400,47 @@ with tab0:
 
         # ── 2) AHP ──────────────────────────────────────────────────────────
         st.markdown("##### 2 · Önceliklerin (ikili karşılaştırma)")
-        st.caption("Her çift için hangisinin senin için daha önemli olduğunu seç. "
-                   "Ortada \"Eşit\", uçlarda \"9 kat\" önemli.")
+        st.caption(f"{len(KRITERLER)} ölçütü ikişer ikişer karşılaştırıyorsun: toplam 6 soru, "
+                   "her ölçütün 3 kez geçmesi normal (AHP yöntemi). Kaydırıcıyı daha önemli "
+                   "bulduğun ölçüte doğru çek: ortası \"Eşit\", uçlar \"9 kat önemli\".")
         SAATY = [9, 8, 7, 6, 5, 4, 3, 2]
         cevaplar = {}
         ciftler = [(i, j) for i in range(len(KRITERLER)) for j in range(i + 1, len(KRITERLER))]
-        sol_c, sag_c = st.columns(2)
-        for n, (i, j) in enumerate(ciftler):
+        for n, (i, j) in enumerate(ciftler, start=1):
             A_ad, B_ad = KRITERLER[i], KRITERLER[j]
             secenekler = ([(f"{v} kat {A_ad} önemli", float(v)) for v in SAATY]
                           + [("Eşit", 1.0)]
                           + [(f"{v} kat {B_ad} önemli", 1.0 / v) for v in reversed(SAATY)])
-            with (sol_c if n % 2 == 0 else sag_c):
+            c_no, c_sol, c_kay, c_sag = st.columns([0.5, 1.6, 5, 1.6], vertical_alignment="bottom")
+            c_no.markdown(f"<div style='color:#94a3b8;padding-bottom:.6rem'>{n}/6</div>",
+                          unsafe_allow_html=True)
+            c_sol.markdown(f"<div style='text-align:right;font-weight:600;padding-bottom:.6rem'>"
+                           f"{A_ad}</div>", unsafe_allow_html=True)
+            with c_kay:
                 secim = st.select_slider(f"{A_ad} ↔ {B_ad}", options=[s[0] for s in secenekler],
-                                         value="Eşit", key=f"k0_ahp_{i}_{j}")
+                                         value="Eşit", key=f"k0_ahp_{i}_{j}",
+                                         label_visibility="collapsed")
+            c_sag.markdown(f"<div style='font-weight:600;padding-bottom:.6rem'>{B_ad}</div>",
+                           unsafe_allow_html=True)
             cevaplar[(i, j)] = dict(secenekler)[secim]
 
         A = ahp_matris(cevaplar)
         ahp = ahp_agirliklar(A)
         w = ahp["agirlik"]
+        st.markdown("**Bu cevaplardan çıkan ağırlıklar**")
         g1, g2 = st.columns([3, 2])
         with g1:
             w_df = pd.DataFrame({"Kriter": KRITERLER, "Ağırlık": w})
-            w_chart = (
-                alt.Chart(w_df)
-                .mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
-                .encode(
-                    x=alt.X("Ağırlık:Q", axis=alt.Axis(format=".0%"), scale=alt.Scale(domain=[0, 1])),
-                    y=alt.Y("Kriter:N", sort=KRITERLER, title=""),
-                    color=alt.value("#38bdf8"),
-                    tooltip=["Kriter:N", alt.Tooltip("Ağırlık:Q", format=".1%")],
-                )
-                .properties(height=170)
+            w_taban = alt.Chart(w_df).encode(
+                x=alt.X("Ağırlık:Q", axis=alt.Axis(format=".0%"), scale=alt.Scale(domain=[0, 1])),
+                y=alt.Y("Kriter:N", sort=KRITERLER, title=""),
+                tooltip=["Kriter:N", alt.Tooltip("Ağırlık:Q", format=".1%")],
             )
+            w_chart = (
+                w_taban.mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color="#38bdf8")
+                + w_taban.mark_text(align="left", dx=4, color="#e2e8f0")
+                         .encode(text=alt.Text("Ağırlık:Q", format=".0%"))
+            ).properties(height=170)
             st.altair_chart(w_chart, use_container_width=True)
         with g2:
             if ahp["cr"] > 0.10:
