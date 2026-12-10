@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from karar import ahp_agirliklar, ahp_matris
+from karar import ahp_agirliklar, ahp_matris, topsis
 
 
 def test_esit_karsilastirma_esit_agirlik():
@@ -28,3 +28,32 @@ def test_tutarsiz_matris_yuksek_cr():
 def test_ahp_matris_karsiliklilik():
     A = ahp_matris({(0, 1): 3})
     assert A[0, 1] == 3 and A[1, 0] == pytest.approx(1/3) and A[2, 2] == 1
+
+
+def test_topsis_baskin_alternatif():
+    X = np.array([[1, 1], [2, 2], [3, 3]], float)
+    r = topsis(X, np.array([0.5, 0.5]), [1, 1])
+    assert r["skor"][2] == pytest.approx(1) and r["skor"][0] == pytest.approx(0)
+    assert r["skor"][1] == pytest.approx(0.5)
+
+
+def test_topsis_maliyet_yonu_tersine_cevirir():
+    X = np.array([[1, 1], [2, 2], [3, 3]], float)
+    assert np.argmax(topsis(X, np.array([0.5, 0.5]), [-1, -1])["skor"]) == 0
+
+
+def test_topsis_sabit_sutun_nan_uretmez():
+    X = np.array([[100, 5], [200, 5], [300, 5]], float)
+    r = topsis(X, np.array([0.5, 0.5]), [-1, -1])
+    assert not np.isnan(r["skor"]).any() and np.argmax(r["skor"]) == 0
+
+
+def test_topsis_tek_aday():
+    r = topsis(np.array([[100, 5, 3, 0.1]], float), np.full(4, 0.25), [-1, -1, -1, 1])
+    assert r["skor"].shape == (1,) and not np.isnan(r["skor"]).any()
+
+
+def test_topsis_negatif_fayda_degerleri():
+    # adil fiyat farkı negatif olabilir; vektör normalizasyonu işareti korumalı
+    X = np.array([[-0.2], [0.0], [0.3]], float)
+    assert np.argmax(topsis(X, np.array([1.0]), [1])["skor"]) == 2
