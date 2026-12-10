@@ -106,3 +106,20 @@ def test_ileri_geri_girdileri_korur():
     at.button(key="k0_geri").click().run()
     assert at.session_state["k0_adim"] == 2
     assert at.select_slider(key="k0_ahp_0_1").value == "5 kat Fiyat önemli"
+
+
+def test_hazir_profil_karsilastirmalari_doldurur():
+    at = _ac(2)
+    assert at.session_state["k0_profil"] == "Dengeli"
+    at.radio(key="k0_profil").set_value("En ucuzu olsun").run()
+    assert not at.exception
+    assert at.session_state["k0_ahp_0_1"] == "5 kat Fiyat önemli"
+    assert any("tutarlı" in s.value for s in at.success)
+    at.radio(key="k0_profil").set_value("Dengeli").run()
+    assert at.session_state["k0_ahp_0_1"] == "Eşit"
+
+
+def test_elle_ayar_profili_kendim_yapar():
+    at = _ac(2)
+    at.select_slider(key="k0_ahp_0_1").set_value("3 kat Km önemli").run()
+    assert at.session_state["k0_profil"] == "Kendim ayarlayacağım"

@@ -40,7 +40,7 @@ Arayüz sade tutulur: "Piyasa Analizleri" altında varsayılan olarak yalnızca 
 Uygulama iki bölümdür: "Hangi İlanı Almalıyım?" ve "Piyasa Analizleri". İlk bölüm çok ölçütlü karar verme yöntemiyle çalışır ve kullanıcıya tek bir ilan önerir. Ekranda her seferinde tek adım görünür, İleri ve Geri düğmeleriyle geçilir:
 
 1. **Kısıtlar.** Bütçe, model yılı, en çok km, marka ve yakıt tipine uymayan ilanlar elenir. Kalan ilan sayısı 20.000'i aşarsa sabit tohumla 20.000 ilan örneklenir.
-2. **Öncelikler (AHP).** Dört ölçüt ikişer ikişer karşılaştırılır (6 soru, Saaty 1–9 ölçeği). İkili karşılaştırma matrisinin satırlarının geometrik ortalamasından ağırlıklar çıkar. Tutarlılık oranı (CR) hesaplanır, 0,10'u aşarsa kullanıcı uyarılır.
+2. **Öncelikler (AHP).** Kullanıcı tek soruya cevap verir: hazır bir öncelik profili seçer (Dengeli, En ucuzu olsun, Az kullanılmış olsun, Kelepir olsun). Profil, dört ölçütün 6 ikili karşılaştırmasını (Saaty 1–9 ölçeği) doldurur; isteyen "Kendim ayarlayacağım" ile karşılaştırmaları elle yapar. İkili karşılaştırma matrisinin satırlarının geometrik ortalamasından ağırlıklar çıkar. Tutarlılık oranı (CR) hesaplanır, 0,10'u aşarsa kullanıcı uyarılır.
 3. **Öneri (TOPSIS).** Karar matrisi vektör normuyla normalize edilir, ağırlıklarla çarpılır, her ilanın ideal ve negatif ideal çözüme uzaklığı bulunur. Yakınlık skoru en yüksek ilan önerilir, ilk 10 ilan tabloda gösterilir.
 4. **Duyarlılık analizi.** Her ölçütün ağırlığı ±%10 ve ±%20 değiştirilip TOPSIS yeniden çalıştırılır (16 senaryo). Önerilen ilanın kaç senaryoda birinci kaldığı raporlanır.
 

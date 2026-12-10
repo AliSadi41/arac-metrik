@@ -425,6 +425,37 @@ def ahp_secenekleri(i, j):
             + [(f"{v} kat {B_ad} önemli", 1.0 / v) for v in reversed(SAATY)])
 
 
+KENDIM = "Kendim ayarlayacağım"
+# Hazır öncelik profilleri: her biri 6 ikili karşılaştırmayı doldurur (çift -> kaydırıcı etiketi).
+# Belirtilmeyen çiftler "Eşit" kalır. Ağırlıklar bu cevaplardan AHP ile hesaplanır.
+PROFILLER = {
+    "Dengeli": ("Dört ölçüt eşit önemde.", {}),
+    "En ucuzu olsun": ("Fiyat öne çıkar.", {
+        (0, 1): "5 kat Fiyat önemli", (0, 2): "5 kat Fiyat önemli", (0, 3): "3 kat Fiyat önemli",
+        (1, 3): "2 kat Adil fiyat farkı önemli", (2, 3): "2 kat Adil fiyat farkı önemli"}),
+    "Az kullanılmış olsun": ("Km ve yaş öne çıkar.", {
+        (0, 1): "4 kat Km önemli", (0, 2): "2 kat Yaş önemli", (1, 2): "2 kat Km önemli",
+        (1, 3): "4 kat Km önemli", (2, 3): "2 kat Yaş önemli"}),
+    "Kelepir olsun": ("Piyasa değerinin altında olması öne çıkar.", {
+        (0, 1): "2 kat Fiyat önemli", (0, 2): "2 kat Fiyat önemli",
+        (0, 3): "3 kat Adil fiyat farkı önemli", (1, 3): "5 kat Adil fiyat farkı önemli",
+        (2, 3): "5 kat Adil fiyat farkı önemli"}),
+}
+
+
+def _profil_uygula():
+    """Seçilen hazır profilin ikili karşılaştırmalarını kaydırıcılara yazar."""
+    profil = st.session_state["k0_profil"]
+    if profil in PROFILLER:
+        cevap = PROFILLER[profil][1]
+        for i, j in CIFTLER:
+            st.session_state[f"k0_ahp_{i}_{j}"] = cevap.get((i, j), "Eşit")
+
+
+def _elle_ayarlandi():
+    st.session_state["k0_profil"] = KENDIM
+
+
 def _adim_git(n):
     st.session_state["k0_adim"] = n
     st.session_state["k0_kaydir"] = True
@@ -473,7 +504,8 @@ def karar_sihirbazi():
     ss = st.session_state
     y_min, y_max = int(veri["year"].min()), int(veri["year"].max())
     varsayilan = {"k0_adim": 1, "k0_butce": 1_000_000, "k0_marka": [],
-                  "k0_yil": (max(y_min, y_max - 9), y_max), "k0_km": 150_000, "k0_yakit": []}
+                  "k0_yil": (max(y_min, y_max - 9), y_max), "k0_km": 150_000, "k0_yakit": [],
+                  "k0_profil": "Dengeli"}
     varsayilan.update({f"k0_ahp_{i}_{j}": "Eşit" for i, j in CIFTLER})
     for k, v in varsayilan.items():
         ss.setdefault(k, v)
@@ -519,7 +551,10 @@ def karar_sihirbazi():
 
         # ── Adım 2: AHP ─────────────────────────────────────────────────────
         if adim == 2:
-            st.markdown("##### 2 · Önceliklerin (ikili karşılaştırma)")
+            st.markdown("##### 2 · Önceliklerin")
+            st.radio("Senin için ne önemli?", list(PROFILLER) + [KENDIM], key="k0_profil",
+                     captions=[v[0] for v in PROFILLER.values()] + ["6 karşılaştırmayı elle yap."],
+                     on_change=_profil_uygula)
             with st.expander("Ölçütler ne anlama geliyor?"):
                 st.markdown(
                     "İlanlar dört ölçüte göre karşılaştırılır:\n"
@@ -528,21 +563,23 @@ def karar_sihirbazi():
                     "- **Yaş**: aracın yaşı. Düşük olan iyidir.\n"
                     "- **Adil fiyat farkı**: ilan, modelin tahmin ettiği piyasa değerinin yüzde kaç altında. "
                     "Yüksek olan iyidir. Örnek: piyasa değeri 1.000.000 TL, ilan 900.000 TL ise fark %10.")
-            st.caption(f"{len(KRITERLER)} ölçütü ikişer ikişer karşılaştırıyorsun: toplam {len(CIFTLER)} soru. "
-                       "Kaydırıcıyı daha önemli bulduğun ölçüte doğru çek: ortası \"Eşit\", "
-                       "uçlar \"9 kat önemli\".")
-            for n, (i, j) in enumerate(CIFTLER, start=1):
-                A_ad, B_ad = KRITERLER[i], KRITERLER[j]
-                c_no, c_sol, c_kay, c_sag = st.columns([0.5, 1.6, 5, 1.6], vertical_alignment="bottom")
-                c_no.markdown(f"<div style='color:#94a3b8;padding-bottom:.6rem'>{n}/{len(CIFTLER)}</div>",
-                              unsafe_allow_html=True)
-                c_sol.markdown(f"<div style='text-align:right;font-weight:600;padding-bottom:.6rem'>"
-                               f"{A_ad}</div>", unsafe_allow_html=True)
-                with c_kay:
-                    st.select_slider(f"{A_ad} ↔ {B_ad}", options=[s[0] for s in ahp_secenekleri(i, j)],
-                                     key=f"k0_ahp_{i}_{j}", label_visibility="collapsed")
-                c_sag.markdown(f"<div style='font-weight:600;padding-bottom:.6rem'>{B_ad}</div>",
-                               unsafe_allow_html=True)
+            with st.expander("İkili karşılaştırmalar (AHP)", expanded=ss["k0_profil"] == KENDIM):
+                st.caption("Seçtiğin profil bu 6 karşılaştırmayı doldurdu; istersen elle değiştir. "
+                           "Kaydırıcıyı daha önemli bulduğun ölçüte doğru çek: ortası \"Eşit\", "
+                           "uçlar \"9 kat önemli\".")
+                for n, (i, j) in enumerate(CIFTLER, start=1):
+                    A_ad, B_ad = KRITERLER[i], KRITERLER[j]
+                    c_no, c_sol, c_kay, c_sag = st.columns([0.5, 1.6, 5, 1.6], vertical_alignment="bottom")
+                    c_no.markdown(f"<div style='color:#94a3b8;padding-bottom:.6rem'>{n}/{len(CIFTLER)}</div>",
+                                  unsafe_allow_html=True)
+                    c_sol.markdown(f"<div style='text-align:right;font-weight:600;padding-bottom:.6rem'>"
+                                   f"{A_ad}</div>", unsafe_allow_html=True)
+                    with c_kay:
+                        st.select_slider(f"{A_ad} ↔ {B_ad}", options=[s[0] for s in ahp_secenekleri(i, j)],
+                                         key=f"k0_ahp_{i}_{j}", label_visibility="collapsed",
+                                         on_change=_elle_ayarlandi)
+                    c_sag.markdown(f"<div style='font-weight:600;padding-bottom:.6rem'>{B_ad}</div>",
+                                   unsafe_allow_html=True)
 
         cevaplar = {(i, j): dict(ahp_secenekleri(i, j))[ss[f"k0_ahp_{i}_{j}"]] for i, j in CIFTLER}
         A = ahp_matris(cevaplar)
