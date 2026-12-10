@@ -1,10 +1,11 @@
 """
 karar.py — Çok kriterli karar desteği (AHP ağırlıkları, TOPSIS sıralaması).
 
-Saf numpy; Streamlit'e bağımlı değildir.
+numpy + pandas; Streamlit'e bağımlı değildir.
 """
 
 import numpy as np
+import pandas as pd
 
 KRITERLER = ["Fiyat", "Km", "Yaş", "Adil fiyat farkı"]
 YONLER = [-1, -1, -1, 1]  # -1: maliyet (düşük iyi), +1: fayda (yüksek iyi)
@@ -55,3 +56,27 @@ def topsis(X, w, yonler):
     skor = np.where(toplam == 0, 1.0, d_eksi / np.where(toplam == 0, 1.0, toplam))
     return {"skor": skor, "normalize": N, "agirlikli": V, "ideal": ideal,
             "negatif_ideal": negatif_ideal, "d_arti": d_arti, "d_eksi": d_eksi}
+
+
+def adaylari_filtrele(df, butce, markalar, yil_min, yil_max, km_max, yakitlar, n_max=20_000):
+    """Kullanıcı kısıtlarına uyan ilanlar. Boş markalar/yakitlar = filtre yok.
+    Sonuç n_max'ı aşarsa sabit tohumla örneklenir."""
+    m = (df["price"] <= butce) & df["year"].between(yil_min, yil_max) & (df["km"] <= km_max)
+    if markalar:
+        m &= df["brand"].isin(markalar)
+    if yakitlar:
+        m &= df["yakit_tipi"].isin(yakitlar)
+    out = df[m]
+    if len(out) > n_max:
+        out = out.sample(n_max, random_state=42)
+    return out
+
+
+def karar_matrisi(adaylar):
+    """Adil fiyat farkını (tahmin-fiyat)/tahmin ekler, > 0.60 şüpheli ilanları atar.
+    Döner: (df, X); X sütunları KRITERLER sırasında: price, km, yas, adil_fark."""
+    df = adaylar.copy()
+    df["adil_fark"] = (df["tahmin"] - df["price"]) / df["tahmin"]
+    df = df[df["adil_fark"] <= 0.60].reset_index(drop=True)
+    X = df[["price", "km", "yas", "adil_fark"]].to_numpy(dtype=float)
+    return df, X

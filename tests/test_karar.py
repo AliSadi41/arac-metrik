@@ -1,7 +1,8 @@
 import numpy as np
+import pandas as pd
 import pytest
 
-from karar import ahp_agirliklar, ahp_matris, topsis
+from karar import adaylari_filtrele, ahp_agirliklar, ahp_matris, karar_matrisi, topsis
 
 
 def test_esit_karsilastirma_esit_agirlik():
@@ -57,3 +58,27 @@ def test_topsis_negatif_fayda_degerleri():
     # adil fiyat farkı negatif olabilir; vektör normalizasyonu işareti korumalı
     X = np.array([[-0.2], [0.0], [0.3]], float)
     assert np.argmax(topsis(X, np.array([1.0]), [1])["skor"]) == 2
+
+
+def test_filtre_bos_sonuc():
+    df = pd.DataFrame({"brand": ["bmw"], "price": [2_000_000], "year": [2015], "km": [100_000], "yakit_tipi": ["Dizel"]})
+    assert adaylari_filtrele(df, 1_000_000, [], 2000, 2025, 300_000, []).empty
+
+
+def test_filtre_marka_ve_yakit():
+    df = pd.DataFrame({"brand": ["bmw", "fiat", "fiat"], "price": [500_000]*3, "year": [2015]*3,
+                       "km": [100_000]*3, "yakit_tipi": ["Dizel", "Dizel", "Benzin"]})
+    out = adaylari_filtrele(df, 1_000_000, ["fiat"], 2000, 2025, 300_000, ["Dizel"])
+    assert list(out["brand"]) == ["fiat"] and list(out["yakit_tipi"]) == ["Dizel"]
+
+
+def test_filtre_ornekleme_sinir():
+    df = pd.DataFrame({"brand": ["fiat"]*50, "price": [1]*50, "year": [2015]*50, "km": [1]*50, "yakit_tipi": ["Dizel"]*50})
+    assert len(adaylari_filtrele(df, 10, [], 2000, 2025, 10, [], n_max=10)) == 10
+
+
+def test_karar_matrisi_supheli_eler():
+    a = pd.DataFrame({"price": [300_000, 900_000], "km": [1, 2], "yas": [5, 6], "tahmin": [1_000_000, 1_000_000]})
+    df, X = karar_matrisi(a)
+    assert len(df) == 1 and X.shape == (1, 4)
+    assert df["adil_fark"].iloc[0] == pytest.approx(0.1)
