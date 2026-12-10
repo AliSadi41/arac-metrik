@@ -446,6 +446,9 @@ with tab0:
             if len(kdf) == 0:
                 st.warning(UYARI_BOS)
             else:
+                if len(kdf) < 5:
+                    st.warning(f"Yalnızca {len(kdf)} aday ilan bulundu; karşılaştırma sınırlı olabilir. "
+                               "Filtreleri genişletmeyi düşünün.")
                 t = topsis(X, w, YONLER)
                 kdf["skor"] = t["skor"]
                 sira = np.argsort(-t["skor"], kind="stable")

@@ -44,3 +44,12 @@ def test_dongusel_tercih_cr_uyarisi():
     at.run()
     assert not at.exception
     assert any("tutarsız" in u for u in _uyarilar(at))
+
+
+def test_az_aday_uyarisi_ama_sonuc_gosterilir():
+    at = _ac()
+    at.number_input(key="k0_butce").set_value(270_000).run()  # varsayılan filtrelerle 1 aday
+    assert not at.exception
+    assert any("Yalnızca" in u and "aday ilan" in u for u in _uyarilar(at))
+    assert not any(BOS in u for u in _uyarilar(at))
+    assert len(at.dataframe) >= 1
