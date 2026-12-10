@@ -14,7 +14,7 @@
 
 <p align="center">
   Türkiye ikinci el otomobil piyasasını makine öğrenmesiyle analiz eden ve hangi ilanın alınacağını öneren karar destek uygulaması.<br>
-  250 bin+ ilan · LightGBM (R²=0.97, ortanca hata %5.9) · AHP + TOPSIS ile ilan önerisi · 7 sekme
+  250 bin+ ilan · LightGBM (R²=0.97, ortanca hata %5.9) · AHP + TOPSIS ile dört adımlı ilan önerisi · 6 analiz sekmesi
 </p>
 
 ---
@@ -35,7 +35,7 @@
 
 ## Karar Desteği: AHP + TOPSIS
 
-İlk sekme çok ölçütlü karar verme yöntemiyle çalışır ve kullanıcıya tek bir ilan önerir. Akış dört adımdır:
+Uygulama iki bölümdür: "Hangi İlanı Almalıyım?" ve "Piyasa Analizleri". İlk bölüm çok ölçütlü karar verme yöntemiyle çalışır ve kullanıcıya tek bir ilan önerir. Ekranda her seferinde tek adım görünür, İleri ve Geri düğmeleriyle geçilir:
 
 1. **Kısıtlar.** Bütçe, model yılı, en çok km, marka ve yakıt tipine uymayan ilanlar elenir. Kalan ilan sayısı 20.000'i aşarsa sabit tohumla 20.000 ilan örneklenir.
 2. **Öncelikler (AHP).** Dört ölçüt ikişer ikişer karşılaştırılır (6 soru, Saaty 1–9 ölçeği). İkili karşılaştırma matrisinin satırlarının geometrik ortalamasından ağırlıklar çıkar. Tutarlılık oranı (CR) hesaplanır, 0,10'u aşarsa kullanıcı uyarılır.
@@ -109,7 +109,7 @@ macOS/Linux: `python3.12 -m venv .venv` ve `source .venv/bin/activate`.
 ## Klasör Yapısı
 
 ```
-app/         panel.py — Streamlit uygulaması (7 sekme)
+app/         panel.py — Streamlit uygulaması (karar sihirbazı + 6 analiz sekmesi)
 src/         temizle.py · ozellikler.py · karar.py (AHP, TOPSIS, duyarlılık)
 models/      lgbm_model.txt · lgbm_meta.json · katalog.csv
 data/        raw/ [git dışı] · processed/ · archive/ [git dışı]

@@ -7,8 +7,13 @@ PANEL = str(Path(__file__).resolve().parents[1] / "app" / "panel.py")
 BOS = "Bu kriterlere uyan ilan bulunamadı"
 
 
-def _ac():
-    return AppTest.from_file(PANEL, default_timeout=120).run()
+def _ac(adim=1, **durum):
+    """Paneli karar sihirbazının verilen adımında açar; durum = oturum değerleri (k0_butce vb.)."""
+    at = AppTest.from_file(PANEL, default_timeout=120)
+    at.session_state["k0_adim"] = adim
+    for k, v in durum.items():
+        at.session_state[k] = v
+    return at.run()
 
 
 def _uyarilar(at):
@@ -18,25 +23,41 @@ def _uyarilar(at):
 def test_panel_hatasiz_acilir():
     at = _ac()
     assert not at.exception
-    assert len(at.tabs) == 7
+    assert len(at.tabs) == 8  # 2 üst bölüm + 6 analiz sekmesi
+
+
+def test_her_adim_hatasiz_acilir():
+    for adim in (1, 2, 3, 4):
+        at = _ac(adim)
+        assert not at.exception, adim
+
+
+def test_adim1_uyan_ilan_sayisi_gosterilir():
+    at = _ac(1)
+    assert not any(BOS in u for u in _uyarilar(at))
+    assert any("ilan var" in b.value for b in at.info)
 
 
 def test_varsayilanlar_sonuc_verir():
-    at = _ac()
-    assert not any(BOS in u for u in _uyarilar(at))
+    at = _ac(2)
     assert any("tutarlı" in s.value for s in at.success)
+    at = _ac(3)
+    assert not any(BOS in u for u in _uyarilar(at))
     assert len(at.dataframe) >= 1
 
 
 def test_asiri_dusuk_butce_bos_uyari():
-    at = _ac()
+    at = _ac(1)
     at.number_input(key="k0_butce").set_value(50_000).run()
+    assert not at.exception
+    assert any(BOS in u for u in _uyarilar(at))
+    at = _ac(3, k0_butce=50_000)
     assert not at.exception
     assert any(BOS in u for u in _uyarilar(at))
 
 
 def test_dongusel_tercih_cr_uyarisi():
-    at = _ac()
+    at = _ac(2)
     # Fiyat > Km, Km > Yaş, Yaş > Fiyat (döngü)
     at.select_slider(key="k0_ahp_0_1").set_value("9 kat Fiyat önemli")
     at.select_slider(key="k0_ahp_1_2").set_value("9 kat Km önemli")
@@ -47,8 +68,7 @@ def test_dongusel_tercih_cr_uyarisi():
 
 
 def test_az_aday_uyarisi_ama_sonuc_gosterilir():
-    at = _ac()
-    at.number_input(key="k0_butce").set_value(400_000).run()  # varsayılan filtrelerle şüpheliler elendikten sonra 3 aday
+    at = _ac(3, k0_butce=400_000)  # varsayılan filtrelerle şüpheliler elendikten sonra 3 aday
     assert not at.exception
     assert any("Yalnızca" in u and "aday ilan" in u for u in _uyarilar(at))
     assert not any(BOS in u for u in _uyarilar(at))
@@ -56,15 +76,33 @@ def test_az_aday_uyarisi_ama_sonuc_gosterilir():
 
 
 def test_neden_bu_ilan_ve_duyarlilik_gosterilir():
-    at = _ac()
+    at = _ac(3)
     assert not at.exception
-    metinler = [m.value for m in at.markdown]
-    assert any("Neden bu ilan?" in m for m in metinler)
-    assert any("duyarlılık analizi" in m for m in metinler)
+    assert any("Neden bu ilan?" in m.value for m in at.markdown)
+    at = _ac(4)
+    assert not at.exception
+    assert any("duyarlılık analizi" in m.value for m in at.markdown)
     kutular = [b.value for b in at.success] + [b.value for b in at.info]
     assert any("senaryo" in k for k in kutular)
 
 
 def test_supheli_eleme_notu_gosterilir():
-    at = _ac()
+    at = _ac(3)
     assert any("elendi" in c.value for c in at.caption)
+
+
+def test_ileri_geri_girdileri_korur():
+    at = _ac(1)
+    at.number_input(key="k0_butce").set_value(800_000).run()
+    at.button(key="k0_ileri").click().run()
+    assert at.session_state["k0_adim"] == 2
+    at.select_slider(key="k0_ahp_0_1").set_value("5 kat Fiyat önemli").run()
+    at.button(key="k0_ileri").click().run()
+    assert at.session_state["k0_adim"] == 3
+    assert not at.exception
+    assert at.session_state["k0_butce"] == 800_000
+    assert at.session_state["k0_ahp_0_1"] == "5 kat Fiyat önemli"
+    assert any("Fiyat %" in c.value and "Fiyat %25" not in c.value for c in at.caption)
+    at.button(key="k0_geri").click().run()
+    assert at.session_state["k0_adim"] == 2
+    assert at.select_slider(key="k0_ahp_0_1").value == "5 kat Fiyat önemli"

@@ -236,7 +236,7 @@ td.good{color:var(--good);font-weight:700;}
       <div class="stat-card"><div class="stat-val">250.955</div><div class="stat-label">Temizlenmiş ilan</div></div>
       <div class="stat-card"><div class="stat-val">0.968</div><div class="stat-label">LightGBM R² skoru</div></div>
       <div class="stat-card"><div class="stat-val">%5.9</div><div class="stat-label">Ortanca tahmin hatası</div></div>
-      <div class="stat-card"><div class="stat-val">7</div><div class="stat-label">Sekme (1 karar + 6 analiz)</div></div>
+      <div class="stat-card"><div class="stat-val">4 + 6</div><div class="stat-label">Karar adımı + analiz sekmesi</div></div>
     </div>
 
     <h2>Neden Bu Proje?</h2>
@@ -264,7 +264,7 @@ td.good{color:var(--good);font-weight:700;}
     <pre><code><span class="cm"># Projenin dizin yapısı</span>
 arac-analiz/
 ├── <span class="fn">app/</span>
-│   └── panel.py          <span class="cm"># Streamlit uygulaması (7 sekme)</span>
+│   └── panel.py          <span class="cm"># Streamlit uygulaması (karar sihirbazı + 6 analiz)</span>
 ├── <span class="fn">src/</span>
 │   ├── temizle.py        <span class="cm"># Ham veri → temiz CSV</span>
 │   ├── ozellikler.py     <span class="cm"># Feature engineering yardımcıları</span>
@@ -476,7 +476,7 @@ v_ij = w_j · r_ij
 d⁺ = √(Σ (v_ij − v_j⁺)²)      d⁻ = √(Σ (v_ij − v_j⁻)²)
 <span class="cm"># 5. Yakınlık skoru (0–1, 1 = ideale en yakın)</span>
 C_i = d⁻ / (d⁺ + d⁻)</code></pre>
-    <p>Skoru en yüksek ilan önerilir, ilk 10 ilan tabloda listelenir. "Neden bu ilan?" bölümü önerilen ilanın her ölçütte adayların yüzde kaçından daha iyi olduğunu yazar. Uygulamadaki "Yöntem adımları" bölümü bu beş adımın ara tablolarını gösterir.</p>
+    <p>Skoru en yüksek ilan önerilir, ilk 10 ilan tabloda listelenir. "Neden bu ilan?" bölümü önerilen ilanın her ölçütte adayların yüzde kaçından daha iyi olduğunu yazar. Dördüncü adımdaki "Yöntem adımları" bölümü bu beş adımın ara tablolarını gösterir.</p>
 
     <h2>İki Koruma Kuralı</h2>
     <div class="info-card">
@@ -499,8 +499,8 @@ C_i = d⁻ / (d⁺ + d⁻)</code></pre>
   <!-- UYGULAMA -->
   <div class="section" id="uygulama">
     <div class="page-eyebrow">05 — Streamlit Uygulaması</div>
-    <h1 class="page-title">7 Sekme, Her Biri Ne Yapar?</h1>
-    <p class="page-lead"><code>app/panel.py</code> tek bir dosyada yazıldı. Streamlit'in sekme sistemiyle 7 sekme oluşturuldu: ilki karar desteği, diğer altısı bağımsız analiz araçları.</p>
+    <h1 class="page-title">İki Bölüm: Karar ve Piyasa Analizleri</h1>
+    <p class="page-lead"><code>app/panel.py</code> tek bir dosyada yazıldı. Üstte iki bölüm var. "Hangi İlanı Almalıyım?" dört adımlı bir sihirbazdır: ekranda tek adım görünür, İleri ve Geri düğmeleriyle geçilir. "Piyasa Analizleri" altı bağımsız analiz sekmesini toplar.</p>
 
     <div class="tab-grid">
       <div class="tab-chip">
@@ -620,7 +620,7 @@ st.html(<span class="st">"""
         <div class="tech-badge">Streamlit 1.66</div>
         <div class="tech-info">
           <div class="ti-name">Web arayüzü çatısı</div>
-          <div class="ti-desc">Python kodu doğrudan web uygulamasına dönüşüyor — HTML/JS yazmadan. <code>st.tabs()</code>, <code>st.selectbox()</code>, <code>st.columns()</code> ile 7 sekmeli arayüz oluşturuldu.</div>
+          <div class="ti-desc">Python kodu doğrudan web uygulamasına dönüşüyor — HTML/JS yazmadan. <code>st.tabs()</code>, <code>st.selectbox()</code>, <code>st.columns()</code> ile iki bölümlü arayüz oluşturuldu; karar akışı <code>st.fragment</code> içinde çalıştığı için adımlar arasında yalnızca o bölüm yenilenir.</div>
           <div class="ti-why">Veri bilimciler için ideal: frontend bilgisi gerekmez, deploy kolay.</div>
         </div>
       </div>
@@ -703,7 +703,7 @@ numpy==<span class="nm">2.0.2</span>
       <tr><td>Model</td><td>LightGBM</td><td>Fiyat tahmini (R²=0.968)</td></tr>
       <tr><td>Grafik</td><td>Altair</td><td>İnteraktif görselleştirme</td></tr>
       <tr><td>Karar</td><td>karar.py (numpy)</td><td>AHP ağırlıkları + TOPSIS sıralaması</td></tr>
-      <tr><td>Arayüz</td><td>Streamlit</td><td>7 sekmeli web uygulaması</td></tr>
+      <tr><td>Arayüz</td><td>Streamlit</td><td>Karar sihirbazı + 6 analiz sekmesi</td></tr>
       <tr><td>İkon</td><td>Pillow</td><td>OP favicon çalışma zamanında üretilir</td></tr>
       <tr><td>Kaynak kod</td><td>GitHub</td><td>Versiyon kontrolü + deploy tetikleyicisi</td></tr>
       <tr><td>Hosting</td><td>Streamlit Cloud</td><td>Ücretsiz canlı link</td></tr>

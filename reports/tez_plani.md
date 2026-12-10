@@ -47,10 +47,10 @@ Test kümesi 50.191 ilan (rastgele %20 ayrım). Kaynak: `model_sonuclari.csv`.
 - (Doldurulacak: özellik önemleri ve SHAP bulguları, şehir etkisi, değer kaybı profilleri.)
 
 ## 6. Uygulama
-- Streamlit ile 7 sekmeli web uygulaması (`app/panel.py`).
-- "Hangi İlanı Almalıyım?" sekmesi: kısıtlar, AHP karşılaştırmaları, TOPSIS önerisi, "neden bu ilan" açıklaması, duyarlılık analizi ve yöntemin ara tabloları.
-- Diğer sekmeler: fiyat tahmini, değer kaybı, fırsat dedektörü, piyasa genel bakış, en iyi fırsatlar, marka karşılaştırma.
-- Testler: `tests/` altında 70 test (özellikler, karar modülü, panel).
+- Streamlit ile iki bölümlü web uygulaması (`app/panel.py`): karar sihirbazı ve altı analiz sekmesi.
+- "Hangi İlanı Almalıyım?" bölümü dört adımlıdır, ekranda tek adım görünür: kısıtlar, AHP karşılaştırmaları, TOPSIS önerisi ve "neden bu ilan" açıklaması, duyarlılık analizi ve yöntemin ara tabloları.
+- Piyasa Analizleri: fiyat tahmini, değer kaybı, fırsat dedektörü, piyasa genel bakış, en iyi fırsatlar, marka karşılaştırma.
+- Testler: `tests/` altında 73 test (özellikler, karar modülü, panel).
 
 ## 7. Sonuç
 - (Doldurulacak.)
