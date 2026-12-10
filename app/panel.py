@@ -349,16 +349,23 @@ tab0, tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
 # ════════════════════════════════════════════════════════════════════════════
 #  TAB 0 — Hangi İlanı Almalıyım? (AHP + TOPSIS)
 # ════════════════════════════════════════════════════════════════════════════
-@st.cache_data(show_spinner="Adaylar değerlendiriliyor…")
+KARAR_N_MAX = 20_000
+
+
+@st.cache_data(show_spinner="Adaylar değerlendiriliyor…", max_entries=32)
 def karar_adaylari(_veri, _lgbm, _kategoriler, _ozellikler,
                    butce, markalar, yil_min, yil_max, km_max, yakitlar):
-    """Filtreye uyan ilanlar + modelin piyasa değeri tahmini (tahmin, TL)."""
-    ad = adaylari_filtrele(_veri, butce, list(markalar), yil_min, yil_max, km_max, list(yakitlar))
+    """(adaylar, filtreye uyan toplam ilan sayısı); adaylar modelin piyasa değeri tahminini (tahmin, TL) içerir."""
+    ad = adaylari_filtrele(_veri, butce, list(markalar), yil_min, yil_max, km_max, list(yakitlar),
+                           n_max=10 ** 12)
+    n_toplam = len(ad)
+    if n_toplam > KARAR_N_MAX:
+        ad = ad.sample(KARAR_N_MAX, random_state=42)  # adaylari_filtrele ile aynı örnekleme
     if ad.empty:
-        return ad
+        return ad, n_toplam
     ad = model_ozellikleri(ad)
     ad["tahmin"] = np.exp(_lgbm.predict(lgbm_girdisi(ad, _kategoriler, _ozellikler)))
-    return ad
+    return ad, n_toplam
 
 
 def _tl_tam(x): return f"{x:,.0f} TL".replace(",", ".")
@@ -436,7 +443,7 @@ with tab0:
         # ── 3) Hesap ────────────────────────────────────────────────────────
         st.divider()
         UYARI_BOS = "Bu kriterlere uyan ilan bulunamadı. Bütçeyi ya da filtreleri genişletin."
-        adaylar = karar_adaylari(veri, lgbm_model, meta["kategoriler"], meta["ozellikler"],
+        adaylar, n_toplam = karar_adaylari(veri, lgbm_model, meta["kategoriler"], meta["ozellikler"],
                                  int(butce), tuple(k0_markalar), k0_yil[0], k0_yil[1],
                                  k0_km, tuple(k0_yakit))
         if adaylar.empty:
@@ -461,15 +468,21 @@ with tab0:
 
                 st.markdown(f"##### 3 · Önerilen ilan  <small>({len(kdf):,} aday içinden)</small>"
                             .replace(",", "."), unsafe_allow_html=True)
+                if n_toplam > KARAR_N_MAX:
+                    st.caption(f"Filtreye uyan {n_toplam:,} ilan vardı; hesaplama için rastgele "
+                               f"{KARAR_N_MAX:,} ilan örneklendi.".replace(",", "."))
                 metric_row([
                     {"label": "En iyi ilan", "value": f"{arac_adi(en)} ({int(en['year'])})"},
                     {"label": "İlan fiyatı", "value": _tl_tam(en["price"]),
-                     "tooltip": f"{int(en['km']):,} km · {en['city']}".replace(",", ".")},
+                     "delta": f"{int(en['km']):,} km · {en['city']}".replace(",", "."),
+                     "delta_color": "off"},
                     {"label": "Tahmini piyasa değeri", "value": tl(en["tahmin"]),
                      "delta": f"{en['adil_fark'] * 100:+.0f}% adil fark", "delta_color": "off"},
                     {"label": "TOPSIS skoru", "value": f"{en['skor']:.3f}",
                      "tooltip": "1'e yaklaştıkça ideal ilana yakın"},
                 ])
+
+                st.caption("Piyasa değerinin çok altındaki ilanları satın almadan önce ayrıca kontrol edin.")
 
                 top = kdf.iloc[ilk].copy()
                 top["Araç"] = [arac_adi(r) for _, r in top.iterrows()]
@@ -511,6 +524,10 @@ with tab0:
                                  use_container_width=True)
                     st.markdown("**4) Normalize matris (vektör normu) ve ağırlıklı normalize matris**")
                     st.caption("Normalize: r_ij = x_ij / √(Σ x_ij²) · Ağırlıklı: v_ij = w_j · r_ij")
+                    st.caption(f"Kare toplamları ve karekök, tüm {len(kdf):,} aday ilan üzerinden alınır "
+                               "(aşağıdaki tablolar yalnızca ilk 10 satırı gösterir).".replace(",", "."))
+                    st.dataframe(pd.DataFrame([t["norm"]], index=[f"√Σx² (tüm {len(kdf)} aday)"],
+                                              columns=KRITERLER).round(3), use_container_width=True)
                     n1, n2 = st.columns(2)
                     with n1:
                         st.dataframe(pd.DataFrame(t["normalize"][ilk], index=ad_idx, columns=KRITERLER).round(4),

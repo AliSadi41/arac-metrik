@@ -82,3 +82,10 @@ def test_karar_matrisi_supheli_eler():
     df, X = karar_matrisi(a)
     assert len(df) == 1 and X.shape == (1, 4)
     assert df["adil_fark"].iloc[0] == pytest.approx(0.1)
+
+
+def test_topsis_sutun_normu_tum_adaylar_uzerinden():
+    # sütun 0: √(3²+0²+4²)=5 ; sütun 1: √(0²+0²+0²)=0 → payda 1
+    t = topsis([[3, 0], [0, 0], [4, 0]], [0.5, 0.5], [1, 1])
+    assert np.allclose(t["norm"], [5.0, 1.0])
+    assert np.allclose(t["normalize"][:, 0], [0.6, 0.0, 0.8])

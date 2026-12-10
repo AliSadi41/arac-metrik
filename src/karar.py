@@ -45,7 +45,7 @@ def topsis(X, w, yonler):
     w = np.asarray(w, dtype=float)
     yon = np.asarray(yonler, dtype=float)
     norm = np.sqrt((X ** 2).sum(axis=0))
-    norm = np.where(norm == 0, 1.0, norm)
+    norm = np.where(norm == 0, 1.0, norm)  # sıfır normlu sütunda payda 1
     N = X / norm
     V = N * w
     ideal = np.where(yon > 0, V.max(axis=0), V.min(axis=0))
@@ -55,7 +55,8 @@ def topsis(X, w, yonler):
     toplam = d_arti + d_eksi
     skor = np.where(toplam == 0, 1.0, d_eksi / np.where(toplam == 0, 1.0, toplam))
     return {"skor": skor, "normalize": N, "agirlikli": V, "ideal": ideal,
-            "negatif_ideal": negatif_ideal, "d_arti": d_arti, "d_eksi": d_eksi}
+            "negatif_ideal": negatif_ideal, "d_arti": d_arti, "d_eksi": d_eksi,
+            "norm": norm}
 
 
 def adaylari_filtrele(df, butce, markalar, yil_min, yil_max, km_max, yakitlar, n_max=20_000):
