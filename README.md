@@ -33,6 +33,8 @@
 
 Arayüz sade tutulur: "Piyasa Analizleri" altında varsayılan olarak yalnızca Fiyat Tahmini ve Genel Bakış görünür. Diğer dört analiz sekmesinin kodu duruyor; `app/panel.py` içinde `TUM_ANALIZLER = True` yapınca hepsi açılır.
 
+Karar bölümü de varsayılan olarak sade açılır: 2. adımda yalnızca hazır öncelik profilleri, 3. adımda öneri ve 100 üzerinden uygunluk puanı, 4. adımda tek cümlelik sağlamlık sonucu görünür. İkili karşılaştırmalar, ağırlık yüzdeleri, duyarlılık tablosu ve yöntem adımları gizlidir; hesap aynıdır. Hepsini görmek için uygulamayı `OTOPULS_TAM=1 streamlit run app/panel.py` ile başlatın.
+
 ---
 
 ## Karar Desteği: AHP + TOPSIS

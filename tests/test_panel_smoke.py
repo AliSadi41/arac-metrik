@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
@@ -5,6 +6,9 @@ from streamlit.testing.v1 import AppTest
 PANEL = str(Path(__file__).resolve().parents[1] / "app" / "panel.py")
 
 BOS = "Bu kriterlere uyan ilan bulunamadı"
+
+# Aşağıdaki testler tam görünümü (ikili karşılaştırmalar, yöntem adımları) sınar; sade görünüm sonda.
+os.environ["OTOPULS_TAM"] = "1"
 
 
 def _ac(adim=1, **durum):
@@ -123,3 +127,23 @@ def test_elle_ayar_profili_kendim_yapar():
     at = _ac(2)
     at.select_slider(key="k0_ahp_0_1").set_value("3 kat Km önemli").run()
     assert at.session_state["k0_profil"] == "Kendim ayarlayacağım"
+
+
+def test_sade_gorunum_zor_kismi_gizler(monkeypatch):
+    monkeypatch.setenv("OTOPULS_TAM", "0")
+    at = _ac(2)
+    assert not at.exception
+    assert "Kendim ayarlayacağım" not in at.radio(key="k0_profil").options
+    assert len(at.select_slider) == 0
+    assert not at.success  # tutarlılık (CR) kutusu yok
+    at.radio(key="k0_profil").set_value("En ucuzu olsun").run()
+    assert at.session_state["k0_ahp_0_1"] == "5 kat Fiyat önemli"  # hesap aynı, yalnızca gizli
+    at = _ac(3)
+    assert not at.exception
+    assert not any("Ağırlıkların" in c.value for c in at.caption)
+    assert any("Neden bu ilan?" in m.value and "ağırlık" not in m.value for m in at.markdown)
+    at = _ac(4)
+    assert not at.exception
+    assert len(at.dataframe) == 0
+    kutular = [b.value for b in at.success] + [b.value for b in at.info]
+    assert any("deneme" in k for k in kutular)

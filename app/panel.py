@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -386,6 +387,11 @@ tab1, tab2, tab3, tab4, tab5, tab6 = (_sekmeler.get(ad) for ad in ANALIZ_ADLARI)
 # ════════════════════════════════════════════════════════════════════════════
 #  TAB 0 — Hangi İlanı Almalıyım? (AHP + TOPSIS)
 # ════════════════════════════════════════════════════════════════════════════
+# Sade görünüm: karar sihirbazında yalnızca hazır öncelik profilleri, öneri ve tek cümlelik sağlamlık
+# sonucu görünür. İkili karşılaştırmalar, ağırlık yüzdeleri, duyarlılık tablosu ve yöntem adımları
+# gizlenir (hesap aynıdır). Hepsini göstermek için uygulamayı OTOPULS_TAM=1 ortam değişkeniyle başlatın.
+SADE_KARAR = os.environ.get("OTOPULS_TAM", "0") != "1"
+
 ADIMLAR = [
     (1, "Kısıtlarını gir", "Bütçe, model yılı, km, marka ve yakıt. Uymayan ilanlar elenir.", "FİLTRE"),
     (2, "Önceliklerini söyle", "Ölçütleri ikişer ikişer karşılaştır. Hangisi senin için daha önemli?", "AHP"),
@@ -479,7 +485,7 @@ def adim_seridi(aktif):
         parcalar.append(
             f'<div class="adim {sinif}"><span class="adim-no">{isaret}</span>'
             f'<div><div class="adim-baslik">{baslik}</div>'
-            f'<div class="adim-yontem">{yontem}</div></div></div>')
+            f'<div class="adim-yontem">{"" if SADE_KARAR else yontem}</div></div></div>')
     st.markdown('<div class="adim-row">' + "".join(parcalar) + "</div>", unsafe_allow_html=True)
 
 
@@ -552,8 +558,13 @@ def karar_sihirbazi():
         # ── Adım 2: AHP ─────────────────────────────────────────────────────
         if adim == 2:
             st.markdown("##### 2 · Önceliklerin")
-            st.radio("Senin için ne önemli?", list(PROFILLER) + [KENDIM], key="k0_profil",
-                     captions=[v[0] for v in PROFILLER.values()] + ["6 karşılaştırmayı elle yap."],
+            if SADE_KARAR and ss["k0_profil"] not in PROFILLER:
+                ss["k0_profil"] = "Dengeli"
+                _profil_uygula()
+            st.radio("Senin için ne önemli?", list(PROFILLER) + ([] if SADE_KARAR else [KENDIM]),
+                     key="k0_profil",
+                     captions=[v[0] for v in PROFILLER.values()]
+                              + ([] if SADE_KARAR else ["6 karşılaştırmayı elle yap."]),
                      on_change=_profil_uygula)
             with st.expander("Ölçütler ne anlama geliyor?"):
                 st.markdown(
@@ -563,6 +574,7 @@ def karar_sihirbazi():
                     "- **Yaş**: aracın yaşı. Düşük olan iyidir.\n"
                     "- **Adil fiyat farkı**: ilan, modelin tahmin ettiği piyasa değerinin yüzde kaç altında. "
                     "Yüksek olan iyidir. Örnek: piyasa değeri 1.000.000 TL, ilan 900.000 TL ise fark %10.")
+        if adim == 2 and not SADE_KARAR:
             with st.expander("İkili karşılaştırmalar (AHP)", expanded=ss["k0_profil"] == KENDIM):
                 st.caption("Seçtiğin profil bu 6 karşılaştırmayı doldurdu; istersen elle değiştir. "
                            "Kaydırıcıyı daha önemli bulduğun ölçüte doğru çek: ortası \"Eşit\", "
@@ -586,7 +598,7 @@ def karar_sihirbazi():
         ahp = ahp_agirliklar(A)
         w = ahp["agirlik"]
 
-        if adim == 2:
+        if adim == 2 and not SADE_KARAR:
             st.markdown("**Bu cevaplardan çıkan ağırlıklar**")
             g1, g2 = st.columns([3, 2])
             with g1:
@@ -639,8 +651,9 @@ def karar_sihirbazi():
                     if ahp["cr"] > 0.10:
                         st.warning(f"Öncelik cevapların tutarsız (CR = {ahp['cr']:.3f}); sonuç güvenilir "
                                    "olmayabilir. 2. adıma dönüp gözden geçir.")
-                    st.caption("Ağırlıkların: " + " · ".join(
-                        f"{ad} %{w[k] * 100:.0f}" for k, ad in enumerate(KRITERLER)))
+                    if not SADE_KARAR:
+                        st.caption("Ağırlıkların: " + " · ".join(
+                            f"{ad} %{w[k] * 100:.0f}" for k, ad in enumerate(KRITERLER)))
                     st.markdown(
                         '<div class="oneri-kart"><div class="oneri-etiket">Önceliklerine en uygun ilan</div>'
                         f'<div class="oneri-ad">{arac_adi(en)} ({int(en["year"])})</div>'
@@ -652,8 +665,10 @@ def karar_sihirbazi():
                          "delta": f"{en['adil_fark'] * 100:+.0f}% adil fark"
                                   + (" · ⚠ kontrol et" if en["adil_fark"] > ADIL_FARK_DOYUM else ""),
                          "delta_color": "off"},
-                        {"label": "TOPSIS skoru", "value": f"{en['skor']:.3f}",
-                         "tooltip": "1'e yaklaştıkça ideal ilana yakın"},
+                        ({"label": "Uygunluk puanı", "value": f"{en['skor'] * 100:.0f} / 100",
+                          "tooltip": "100'e yaklaştıkça önceliklerine daha uygun"} if SADE_KARAR else
+                         {"label": "TOPSIS skoru", "value": f"{en['skor']:.3f}",
+                          "tooltip": "1'e yaklaştıkça ideal ilana yakın"}),
                     ])
 
                     # Neden bu ilan? — her kriterde en iyi ilanın adaylar arasındaki yeri
@@ -672,7 +687,8 @@ def karar_sihirbazi():
                     for k in np.argsort(-w, kind="stable"):
                         ad = KRITERLER[k]
                         deger, kiyas = aciklama[ad]
-                        satirlar.append(f"- **{ad}** (ağırlık %{w[k] * 100:.0f}): {deger} · "
+                        agirlik_notu = "" if SADE_KARAR else f" (ağırlık %{w[k] * 100:.0f})"
+                        satirlar.append(f"- **{ad}**{agirlik_notu}: {deger} · "
                                         f"adayların %{konum[k] * 100:.0f} kadarından {kiyas}")
                     st.markdown("**Neden bu ilan?** Önceliklerine göre (en önemliden başlayarak):\n"
                                 + "\n".join(satirlar))
@@ -706,13 +722,29 @@ def karar_sihirbazi():
                         st.caption(" ".join(notlar))
 
                 if adim == 4:
-                    st.markdown("##### 4 · Sonuç ne kadar sağlam? (duyarlılık analizi)")
-                    st.caption(f"Önerilen ilan: {arac_adi(en)} ({int(en['year'])}). Her kriterin ağırlığı %10 ve "
-                               "%20 artırılıp azaltıldı (diğerleri oranları korunarak yeniden dağıtıldı) ve "
-                               "TOPSIS her senaryo için yeniden çalıştırıldı.")
                     dy = duyarlilik(X, w, YONLER)
                     ayni = int(dy["En iyi aynı"].sum())
-                    if ayni == len(dy):
+                    if SADE_KARAR:
+                        st.markdown("##### 4 · Öneri ne kadar sağlam?")
+                        st.caption(f"Önerilen ilan: {arac_adi(en)} ({int(en['year'])}). Önceliklerini biraz "
+                                   f"değiştirip ilanları {len(dy)} kez yeniden sıraladık.")
+                        if ayni == len(dy):
+                            st.success(f"Önerilen ilan {len(dy)} denemenin hepsinde birinci kaldı. "
+                                       "Fikrin biraz değişse de öneri aynı kalıyor.")
+                        else:
+                            degisen = (~dy["En iyi aynı"]).groupby(dy["Kriter"]).sum()
+                            en_hassas = degisen[degisen == degisen.max()].index.tolist()
+                            st.info(f"Önerilen ilan {len(dy)} denemenin {ayni} tanesinde birinci kaldı. "
+                                    f"Sonucu en çok {' ve '.join(en_hassas)} konusundaki tercihin etkiliyor; "
+                                    "bundan emin değilsen 3. adımdaki ilk birkaç ilana birlikte bak.")
+                    else:
+                        st.markdown("##### 4 · Sonuç ne kadar sağlam? (duyarlılık analizi)")
+                        st.caption(f"Önerilen ilan: {arac_adi(en)} ({int(en['year'])}). Her kriterin ağırlığı %10 ve "
+                                   "%20 artırılıp azaltıldı (diğerleri oranları korunarak yeniden dağıtıldı) ve "
+                                   "TOPSIS her senaryo için yeniden çalıştırıldı.")
+                    if SADE_KARAR:
+                        pass
+                    elif ayni == len(dy):
                         st.success(f"Önerilen ilan {len(dy)} senaryonun hepsinde birinci kaldı: "
                                    "karar, ağırlıklardaki küçük değişikliklere karşı sağlam.")
                     else:
@@ -724,6 +756,7 @@ def karar_sihirbazi():
                                 f"Birincinin değiştiği kriterler: {detay}. Sonuç en çok "
                                 f"{' ve '.join(en_hassas)} ağırlığına duyarlı; bu tercihinden emin değilsen "
                                 "ilk sıradaki birkaç ilanı birlikte değerlendir.")
+                if adim == 4 and not SADE_KARAR:
                     ilk3 = min(3, len(kdf))
 
                     def senaryo_ad(o):
