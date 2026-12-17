@@ -64,11 +64,11 @@ def metric_row(cards):
         delta_html = ""
         if c.get("delta"):
             if dc == "off":
-                col = "#94a3b8"
+                col = "#5B6577"
             elif dc == "inverse":
-                col = "#ef4444" if not dval.startswith("-") else "#22c55e"
+                col = "#D6342C" if not dval.startswith("-") else "#2E8B57"
             else:
-                col = "#22c55e" if not dval.startswith("-") else "#ef4444"
+                col = "#2E8B57" if not dval.startswith("-") else "#D6342C"
             delta_html = f'<div class="mc-delta" style="color:{col}">{dval}</div>'
         tip_html = (f'<div class="mc-tip">{c["tooltip"]}</div>'
                     if c.get("tooltip") else "")
@@ -133,12 +133,12 @@ def tahmin_et(lgbm, meta, satir):
 def _op_favicon():
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.ellipse([2, 8, 30, 36], outline="#38bdf8", width=4)   # O ring
-    d.line([(37, 8), (37, 38)], fill="white", width=4)       # P stem
-    d.arc([37, 8, 53, 24], start=270, end=90, fill="white", width=4)  # P bump
+    d.ellipse([2, 8, 30, 36], outline="#1D3B8B", width=4)   # O ring
+    d.line([(37, 8), (37, 38)], fill="#111827", width=4)       # P stem
+    d.arc([37, 8, 53, 24], start=270, end=90, fill="#111827", width=4)  # P bump
     pts = [(2, 50), (10, 50), (16, 45), (22, 50), (32, 44), (44, 38), (56, 32)]
-    d.line(pts, fill="#38bdf8", width=2)                     # trend line
-    d.line([(52, 29), (56, 32), (52, 35)], fill="#38bdf8", width=2)   # arrow
+    d.line(pts, fill="#1D3B8B", width=2)                     # trend line
+    d.line([(52, 29), (56, 32), (52, 35)], fill="#1D3B8B", width=2)   # arrow
     return img
 
 
@@ -156,200 +156,112 @@ st.set_page_config(
 
 # ── Global CSS (st.html avoids markdown parser interfering with CSS syntax) ───
 st.html("""<style>
+  /* "Ekspertiz kağıdı" teması: açık gri masa, beyaz kağıt, mürekkep mavisi (#1D3B8B),
+     IBM Plex Sans Condensed + Mono. Türkçede fi bağ harfi "ı" gibi görünmesin. */
+  html, body, .stApp { font-variant-ligatures: no-common-ligatures; }
   #MainMenu, footer, header { visibility: hidden; }
   .stDeployButton { display: none; }
   div[data-testid="stToolbar"] { display: none; }
   .araçmetrik-hero {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
-    border-radius: 12px;
-    padding: 2rem 2.4rem 1.6rem;
-    margin-bottom: 1.4rem;
-    color: #fff;
+    background: #fff; border: 1px solid #CBD3DD; border-radius: 6px;
+    padding: 1.3rem 1.4rem 1.1rem; margin-bottom: 1.2rem; color: #111827;
   }
-  .araçmetrik-hero h1 { font-size: 2rem; font-weight: 800; margin: 0 0 .3rem; letter-spacing: -.5px; display:flex; align-items:center; gap:14px; }
-  .araçmetrik-hero p  { font-size: .92rem; color: #94a3b8; margin: 0; line-height: 1.5; }
-  .araçmetrik-hero .badges { margin-top: 1rem; display: flex; gap: .5rem; flex-wrap: wrap; }
+  .araçmetrik-hero h1 { font-size: 1.9rem; font-weight: 700; margin: 0 0 .3rem; color: #1D3B8B;
+    display:flex; align-items:center; gap:12px; padding: 0; }
+  .araçmetrik-hero p  { font-size: .95rem; color: #5B6577; margin: 0; line-height: 1.5; }
+  .araçmetrik-hero .badges { margin-top: .9rem; display: flex; gap: .45rem; flex-wrap: wrap; }
   .araçmetrik-hero .badge {
-    background: rgba(255,255,255,.08);
-    border: 1px solid rgba(255,255,255,.15);
-    border-radius: 20px; padding: .18rem .7rem;
-    font-size: .78rem; color: #cbd5e1;
+    border: 1px solid #1D3B8B; border-radius: 4px; padding: .1rem .55rem;
+    font: 500 .74rem 'IBM Plex Mono', monospace; color: #1D3B8B; letter-spacing: .02em;
   }
   div[data-testid="metric-container"] {
-    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
-    border-radius: 10px; padding: .8rem 1rem;
+    background: #fff; border: 1px solid #CBD3DD; border-radius: 6px; padding: .8rem 1rem;
   }
   .araçmetrik-footer {
-    margin-top: 2.5rem; padding-top: 1rem;
-    border-top: 1px solid rgba(255,255,255,.12);
-    font-size: .78rem; color: #94a3b8;
-    text-align: center; line-height: 1.7;
+    margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid #CBD3DD;
+    font-size: .8rem; color: #5B6577; text-align: center; line-height: 1.7;
   }
   .firsat-etiket {
-    text-align: center; padding: 14px 0 6px;
-    font-size: 1.9rem; font-weight: 700;
-    border-radius: 10px;
-    background: rgba(255,255,255,.04);
-    margin-bottom: .5rem;
+    text-align: center; padding: 14px 0 6px; font-size: 1.9rem; font-weight: 700;
+    border-radius: 6px; background: #fff; border: 1px solid #CBD3DD; margin-bottom: .5rem;
   }
-  .mc-row { display: flex; gap: .75rem; flex-wrap: wrap; margin: .4rem 0 1rem; }
+  .mc-row { display: flex; gap: .6rem; flex-wrap: wrap; margin: .4rem 0 1rem; }
   .mc-card {
-    position: relative; flex: 1; min-width: 110px;
-    background: rgba(255,255,255,.06);
-    border: 1px solid rgba(255,255,255,.12);
-    border-radius: 10px; padding: .85rem 1rem;
-    cursor: default; transition: border-color .2s, background .15s;
+    position: relative; flex: 1; min-width: 110px; background: #fff;
+    border: 1px solid #CBD3DD; border-radius: 6px; padding: .8rem 1rem; cursor: default;
   }
-  .mc-card:hover { border-color: rgba(56,189,248,.5); background: rgba(56,189,248,.07); }
-  .mc-label { font-size: .78rem; color: #94a3b8; margin-bottom: .3rem; }
-  .mc-val   { font-size: 1.55rem; font-weight: 700; color: #f1f5f9; line-height: 1.1; }
-  .mc-delta { font-size: .8rem; margin-top: .28rem; line-height: 1.3; }
+  .mc-card:hover { border-color: #1D3B8B; }
+  .mc-label { font: 600 .72rem 'IBM Plex Mono', monospace; color: #5B6577; margin-bottom: .3rem;
+    letter-spacing: .06em; text-transform: uppercase; }
+  .mc-val   { font: 700 1.45rem 'IBM Plex Mono', monospace; color: #111827; line-height: 1.15; }
+  .mc-delta { font-size: .82rem; margin-top: .28rem; line-height: 1.3; }
   .mc-tip {
-    display: none; position: absolute;
-    bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
-    background: #162032; border: 1px solid rgba(56,189,248,.3);
-    border-radius: 8px; padding: .55rem .9rem;
-    font-size: .78rem; color: #cbd5e1; line-height: 1.55;
-    white-space: normal; min-width: 200px; max-width: 300px;
-    z-index: 999; box-shadow: 0 6px 24px rgba(0,0,0,.55);
-    pointer-events: none; text-align: left;
+    display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+    background: #fff; border: 1px solid #1D3B8B; border-radius: 6px; padding: .55rem .9rem;
+    font-size: .8rem; color: #111827; line-height: 1.5; white-space: normal; min-width: 200px; max-width: 300px;
+    z-index: 999; box-shadow: 0 6px 20px rgba(17,24,39,.15); pointer-events: none; text-align: left;
   }
   .mc-card:hover .mc-tip { display: block; }
 
-  /* ── Karar sekmesi: adım kartları ve öneri kartı ────────────────────── */
-  .adim-row { scroll-margin-top: 1rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin: .6rem 0 .4rem; }
+  /* ── Karar sekmesi: adım şeridi ───────────────────────────────────── */
+  .adim-row { scroll-margin-top: 1rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin: .6rem 0 .6rem; }
   @media (max-width: 640px) { .adim-row { grid-template-columns: repeat(2, 1fr); } }
-  .adim {
-    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12);
-    border-radius: 10px; padding: .55rem .7rem;
-    display: flex; align-items: center; gap: .55rem;
-  }
+  .adim { border-top: 4px solid #C5CDD8; padding: .45rem .1rem 0; display: flex; align-items: center; gap: .5rem; }
   .adim-no {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 1.5rem; height: 1.5rem; border-radius: 50%; flex-shrink: 0;
-    background: #38bdf8; color: #0f172a; font-weight: 700; font-size: .8rem;
+    display: inline-flex; align-items: center; justify-content: center; width: 1.45rem; height: 1.45rem;
+    border-radius: 3px; flex-shrink: 0; border: 1.5px solid #C5CDD8; color: #5B6577;
+    font: 700 .78rem 'IBM Plex Mono', monospace;
   }
-  .adim-baslik { font-weight: 700; color: #f1f5f9; font-size: .84rem; line-height: 1.2; }
-  .adim-metin  { font-size: .78rem; color: #94a3b8; line-height: 1.45; }
-  .adim-yontem { font-size: .7rem; color: #38bdf8; margin-top: .15rem; font-weight: 600; letter-spacing: .03em; }
-  .adim.aktif  { border-color: #38bdf8; background: rgba(56,189,248,.10); }
-  .adim.sirada { opacity: .5; }
-  .adim.bitti .adim-no { background: #22c55e; }
-  .oneri-kart {
-    background: linear-gradient(135deg, rgba(34,197,94,.14), rgba(56,189,248,.08));
-    border: 1px solid rgba(34,197,94,.45); border-radius: 12px;
-    padding: 1rem 1.2rem; margin: .5rem 0 .2rem;
-  }
-  .oneri-etiket { font-size: .78rem; color: #86efac; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-  .oneri-ad     { font-size: 1.5rem; font-weight: 800; color: #f1f5f9; line-height: 1.2; margin-top: .2rem; }
-  .oneri-alt    { font-size: .85rem; color: #94a3b8; margin-top: .25rem; }
+  .adim-baslik { font-weight: 600; color: #5B6577; font-size: .86rem; line-height: 1.2; }
+  .adim-metin  { font-size: .8rem; color: #5B6577; line-height: 1.45; }
+  .adim-yontem { font: 600 .68rem 'IBM Plex Mono', monospace; color: #1D3B8B; margin-top: .15rem; letter-spacing: .04em; }
+  .adim.aktif, .adim.bitti { border-top-color: #1D3B8B; }
+  .adim.aktif .adim-no { background: #1D3B8B; border-color: #1D3B8B; color: #fff; }
+  .adim.aktif .adim-baslik { color: #111827; }
+  .adim.bitti .adim-no { border-color: #1D3B8B; color: #1D3B8B; }
+  .adim.sirada { opacity: .75; }
+  .oneri-kart { background: #fff; border: 1px solid #CBD3DD; border-radius: 6px; padding: 1rem 1.2rem; margin: .5rem 0 .2rem; }
+  .oneri-etiket { font: 500 .72rem 'IBM Plex Mono', monospace; color: #5B6577; letter-spacing: .06em; text-transform: uppercase; }
+  .oneri-ad     { font-size: 1.5rem; font-weight: 700; color: #111827; line-height: 1.2; margin-top: .2rem; }
+  .oneri-alt    { font-size: .9rem; color: #5B6577; margin-top: .25rem; }
 
-  /* ── Tab bar ────────────────────────────────────────────────────────── */
-  .stTabs [data-baseweb="tab-list"] {
-    border-bottom: 1px solid rgba(255,255,255,.09) !important;
-    background: transparent !important; gap: 2px !important;
-  }
-  .stTabs [data-baseweb="tab"] {
-    color: #64748b !important; font-weight: 500 !important;
-    font-size: .87rem !important; padding: .42rem .85rem !important;
-    border-radius: 6px 6px 0 0 !important;
-    transition: color .15s, background .15s !important;
-  }
-  .stTabs [data-baseweb="tab"]:hover {
-    color: #cbd5e1 !important; background: rgba(255,255,255,.05) !important;
-  }
-  .stTabs [aria-selected="true"] {
-    color: #38bdf8 !important; background: rgba(56,189,248,.07) !important;
-  }
-  .stTabs [data-baseweb="tab-highlight"] {
-    background-color: #38bdf8 !important; height: 2px !important;
-  }
-  .stTabs [data-baseweb="tab-border"] { display: none !important; }
+  /* ── Sekmeler ─────────────────────────────────────────────────────── */
+  .stTabs [data-baseweb="tab-list"] { border-bottom: 1px solid #CBD3DD !important; gap: 4px !important; }
+  .stTabs [data-baseweb="tab"] { color: #5B6577 !important; font-weight: 600 !important; font-size: .92rem !important; }
+  .stTabs [aria-selected="true"] { color: #1D3B8B !important; }
+  .stTabs [data-baseweb="tab-highlight"] { background-color: #1D3B8B !important; height: 3px !important; }
 
-  /* ── Input / Select ─────────────────────────────────────────────────── */
-  div[data-baseweb="select"] > div {
-    background: rgba(15,23,42,.65) !important;
-    border-color: rgba(255,255,255,.13) !important;
-    border-radius: 8px !important; transition: border-color .15s !important;
+  /* ── Form ─────────────────────────────────────────────────────────── */
+  div[data-baseweb="select"] > div, div[data-baseweb="input"] {
+    background: #fff !important; border-color: #CBD3DD !important; border-radius: 4px !important;
   }
-  div[data-baseweb="select"] > div:hover,
-  div[data-baseweb="select"] > div:focus-within {
-    border-color: rgba(56,189,248,.45) !important;
-  }
-  div[data-baseweb="input"] {
-    background: rgba(15,23,42,.65) !important;
-    border-color: rgba(255,255,255,.13) !important;
-    border-radius: 8px !important; transition: border-color .15s !important;
-  }
-  div[data-baseweb="input"]:hover,
-  div[data-baseweb="input"]:focus-within {
-    border-color: rgba(56,189,248,.45) !important;
-  }
-  /* Number input ± buttons */
-  button[data-testid="stNumberInputStepDown"],
-  button[data-testid="stNumberInputStepUp"] {
-    background: rgba(255,255,255,.04) !important;
-    border-color: rgba(255,255,255,.09) !important;
-    color: #64748b !important; transition: all .15s !important;
-  }
-  button[data-testid="stNumberInputStepDown"]:hover,
-  button[data-testid="stNumberInputStepUp"]:hover {
-    background: rgba(56,189,248,.14) !important;
-    color: #38bdf8 !important; border-color: rgba(56,189,248,.35) !important;
-  }
-  /* Dropdown menu */
-  [data-baseweb="menu"] {
-    background: #1a2744 !important; border-radius: 8px !important;
-    border: 1px solid rgba(255,255,255,.12) !important;
-  }
-  [data-baseweb="option"]:hover { background: rgba(56,189,248,.12) !important; }
-
-  /* ── Form labels ────────────────────────────────────────────────────── */
+  div[data-baseweb="select"] > div:focus-within, div[data-baseweb="input"]:focus-within { border-color: #1D3B8B !important; }
   [data-testid="stWidgetLabel"] p {
-    font-size: .78rem !important; color: #64748b !important;
-    font-weight: 500 !important; letter-spacing: .04em !important;
-    text-transform: uppercase !important;
+    font: 600 .72rem 'IBM Plex Mono', monospace !important; color: #5B6577 !important;
+    letter-spacing: .06em !important; text-transform: uppercase !important;
+  }
+  [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p {
+    font: 500 .9rem 'IBM Plex Sans Condensed', sans-serif !important; letter-spacing: 0 !important;
+    text-transform: none !important; color: #111827 !important;
   }
 
-  /* ── Section headers ────────────────────────────────────────────────── */
-  [data-testid="stHeading"] > h2,
-  [data-testid="stHeading"] > h3 {
-    border-left: 3px solid #38bdf8 !important;
-    padding-left: 10px !important;
-    color: #e2e8f0 !important;
-    letter-spacing: -.3px !important;
-  }
+  /* ── Başlıklar ────────────────────────────────────────────────────── */
+  [data-testid="stHeading"] h2, [data-testid="stHeading"] h3 { color: #111827 !important; letter-spacing: -.2px !important; }
+  [data-testid="stHeading"] h5 { font: 600 .8rem 'IBM Plex Mono', monospace !important; color: #1D3B8B !important;
+    letter-spacing: .1em !important; text-transform: uppercase; }
+  hr { border-color: #CBD3DD !important; }
 
-  /* ── Divider ────────────────────────────────────────────────────────── */
-  hr { border-color: rgba(255,255,255,.09) !important; }
+  /* ── Uyarı kutuları: kağıt üstünde not ────────────────────────────── */
+  [data-testid="stAlert"] { border-radius: 4px !important; }
+  [data-testid="stCaptionContainer"] p { color: #5B6577 !important; }
+  [data-testid="stDataFrame"] > div { border: 1px solid #CBD3DD !important; border-radius: 6px !important; }
+  [data-testid="stExpander"] details { background: #fff; border: 1px solid #CBD3DD !important; border-radius: 6px !important; }
+  [data-testid="stExpander"] summary p { font-weight: 600 !important; }
 
-  /* ── Alert / Info / Warning ─────────────────────────────────────────── */
-  [data-testid="stAlert"] {
-    background: rgba(56,189,248,.05) !important;
-    border: 1px solid rgba(56,189,248,.18) !important;
-    border-radius: 9px !important;
-  }
-  [data-testid="stAlert"] p { color: #94a3b8 !important; }
-
-  /* ── Slider ─────────────────────────────────────────────────────────── */
-  [data-testid="stSlider"] [role="slider"] {
-    background: #38bdf8 !important; border-color: #38bdf8 !important;
-  }
-
-  /* ── DataFrame ──────────────────────────────────────────────────────── */
-  [data-testid="stDataFrame"] > div {
-    border: 1px solid rgba(255,255,255,.1) !important;
-    border-radius: 10px !important; overflow: hidden !important;
-  }
-
-  /* ── Caption ────────────────────────────────────────────────────────── */
-  [data-testid="stCaptionContainer"] p { color: #94a3b8 !important; }
-
-  /* ── Expander ───────────────────────────────────────────────────────── */
-  [data-testid="stExpander"] {
-    border: 1px solid rgba(255,255,255,.1) !important; border-radius: 9px !important;
-  }
-  [data-testid="stExpander"] summary { color: #94a3b8 !important; font-size: .85rem !important; }
+  /* ── Düğmeler ─────────────────────────────────────────────────────── */
+  .stButton > button { border-radius: 4px !important; font-weight: 600 !important; }
+  .stButton > button[kind="primary"] { background: #1D3B8B !important; border-color: #1D3B8B !important; }
+  :focus-visible { outline: 2px solid #1D3B8B !important; outline-offset: 2px; }
 </style>""")
 
 # ── Hero banner ───────────────────────────────────────────────────────────────
@@ -358,13 +270,13 @@ st.markdown("""
   <h1>
     <svg width="54" height="38" viewBox="0 0 54 38" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
       <!-- O: circle ring -->
-      <circle cx="13" cy="15" r="11" stroke="#38bdf8" stroke-width="2.8"/>
+      <circle cx="13" cy="15" r="11" stroke="#1D3B8B" stroke-width="2.8"/>
       <!-- P: stem + bump (geometric paths, no font dependency) -->
-      <path d="M27 4 L27 26" stroke="white" stroke-width="2.8" stroke-linecap="round"/>
-      <path d="M27 4 A8 8 0 0 1 27 20" stroke="white" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+      <path d="M27 4 L27 26" stroke="#111827" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M27 4 A8 8 0 0 1 27 20" stroke="#111827" stroke-width="2.8" stroke-linecap="round" fill="none"/>
       <!-- Trend line with arrow -->
-      <path d="M2 33 L13 33 L19 28 L25 33 L35 26 L47 20" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M44 17 L47 20 L44 23" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M2 33 L13 33 L19 28 L25 33 L35 26 L47 20" stroke="#1D3B8B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M44 17 L47 20 L44 23" stroke="#1D3B8B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     OtoPuls
   </h1>
@@ -624,7 +536,7 @@ def karar_sihirbazi():
                 for n, (i, j) in enumerate(CIFTLER, start=1):
                     A_ad, B_ad = KRITERLER[i], KRITERLER[j]
                     c_no, c_sol, c_kay, c_sag = st.columns([0.5, 1.6, 5, 1.6], vertical_alignment="bottom")
-                    c_no.markdown(f"<div style='color:#94a3b8;padding-bottom:.6rem'>{n}/{len(CIFTLER)}</div>",
+                    c_no.markdown(f"<div style='color:#5B6577;padding-bottom:.6rem'>{n}/{len(CIFTLER)}</div>",
                                   unsafe_allow_html=True)
                     c_sol.markdown(f"<div style='text-align:right;font-weight:600;padding-bottom:.6rem'>"
                                    f"{A_ad}</div>", unsafe_allow_html=True)
@@ -651,8 +563,8 @@ def karar_sihirbazi():
                     tooltip=["Kriter:N", alt.Tooltip("Ağırlık:Q", format=".1%")],
                 )
                 w_chart = (
-                    w_taban.mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color="#38bdf8")
-                    + w_taban.mark_text(align="left", dx=4, color="#94a3b8")
+                    w_taban.mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color="#1D3B8B")
+                    + w_taban.mark_text(align="left", dx=4, color="#5B6577")
                              .encode(text=alt.Text("Ağırlık:Q", format=".0%"))
                 ).properties(height=170)
                 st.altair_chart(w_chart, use_container_width=True)
@@ -1003,7 +915,7 @@ with tab1:
             color=alt.Color(
                 "yon:N",
                 scale=alt.Scale(domain=["Artırır ↑", "Düşürür ↓"],
-                                range=["#22c55e", "#ef4444"]),
+                                range=["#2E8B57", "#D6342C"]),
                 legend=alt.Legend(title=""),
             ),
             tooltip=[
@@ -1088,7 +1000,7 @@ if tab2 is not None:
             # Grafik — bant (q25–q75) + medyan çizgisi
             bant = (
                 alt.Chart(istatistik)
-                .mark_area(opacity=0.18, color="#38bdf8")
+                .mark_area(opacity=0.18, color="#1D3B8B")
                 .encode(
                     x=alt.X("year:O", title="Model Yılı", axis=alt.Axis(labelAngle=0)),
                     y=alt.Y("q25:Q", title="Fiyat (TL)", axis=alt.Axis(format="~s")),
@@ -1097,7 +1009,7 @@ if tab2 is not None:
             )
             cizgi = (
                 alt.Chart(istatistik)
-                .mark_line(color="#38bdf8", strokeWidth=3, point=alt.OverlayMarkDef(color="#38bdf8", size=60))
+                .mark_line(color="#1D3B8B", strokeWidth=3, point=alt.OverlayMarkDef(color="#1D3B8B", size=60))
                 .encode(
                     x=alt.X("year:O"),
                     y=alt.Y("medyan:Q"),
@@ -1256,8 +1168,8 @@ if tab3 is not None:
                     y=alt.Y("ilan:Q",   title="İlan Sayısı"),
                     color=alt.condition(
                         alt.datum.isaretli,
-                        alt.value("#ef4444"),   # kırmızı = seçilen fiyat aralığı
-                        alt.value("#38bdf8"),   # mavi = diğerleri
+                        alt.value("#D6342C"),   # kırmızı = seçilen fiyat aralığı
+                        alt.value("#1D3B8B"),   # mavi = diğerleri
                     ),
                     tooltip=[
                         alt.Tooltip("merkez:Q", title="Fiyat (~)", format=",.0f"),
@@ -1271,7 +1183,7 @@ if tab3 is not None:
             cizgi_df = pd.DataFrame({"fiyat": [ilan_fiyati]})
             cizgi = (
                 alt.Chart(cizgi_df)
-                .mark_rule(color="#ef4444", strokeWidth=2, strokeDash=[6, 3])
+                .mark_rule(color="#D6342C", strokeWidth=2, strokeDash=[6, 3])
                 .encode(x=alt.X("fiyat:Q"))
             )
             st.altair_chart(bar + cizgi, use_container_width=True)
@@ -1333,7 +1245,7 @@ with tab4:
             marka_df["Marka"] = marka_df["brand"].apply(marka_ad)
             marka_chart = (
                 alt.Chart(marka_df)
-                .mark_bar(color="#38bdf8")
+                .mark_bar(color="#1D3B8B")
                 .encode(
                     x=alt.X("ilan:Q", title="İlan Sayısı"),
                     y=alt.Y("Marka:N", sort="-x", title=""),
@@ -1367,7 +1279,7 @@ with tab4:
             yil_df.columns = ["yil", "ilan"]
             yil_chart = (
                 alt.Chart(yil_df)
-                .mark_bar(color="#38bdf8")
+                .mark_bar(color="#1D3B8B")
                 .encode(
                     x=alt.X("yil:O", title="Model Yılı", axis=alt.Axis(labelAngle=-45)),
                     y=alt.Y("ilan:Q", title="İlan"),
@@ -1382,7 +1294,7 @@ with tab4:
         sehir_df.columns = ["sehir", "ilan"]
         sehir_chart = (
             alt.Chart(sehir_df)
-            .mark_bar(color="#0ea5e9")
+            .mark_bar(color="#1D3B8B")
             .encode(
                 x=alt.X("sehir:N", sort="-y", title="", axis=alt.Axis(labelAngle=-35)),
                 y=alt.Y("ilan:Q", title="İlan Sayısı"),
