@@ -443,6 +443,7 @@ model = lgb.Booster(model_file=<span class="st">'models/lgbm_model.txt'</span>)<
       <tr><td>Km</td><td>Maliyet</td><td>Aracın kilometresi</td></tr>
       <tr><td>Yaş</td><td>Maliyet</td><td>2025 − model yılı</td></tr>
       <tr><td>Adil fiyat farkı</td><td>Fayda (yüksek iyi)</td><td>(model tahmini − ilan fiyatı) / model tahmini</td></tr>
+      <tr><td>Hasar</td><td>Maliyet</td><td>Sentetik ekspertizden 0–1 puan: değişen/boyalı parçalar ve tramerin bugünkü karşılığı</td></tr>
     </table></div>
     <p>Adil fiyat farkı LightGBM modelinden gelir. Piyasa değeri 1.000.000 TL tahmin edilen bir araç 900.000 TL'ye ilandaysa fark %10'dur. Fiyat tahmini modeli böylece karar matrisinin bir sütununu besler.</p>
 
@@ -450,7 +451,7 @@ model = lgb.Booster(model_file=<span class="st">'models/lgbm_model.txt'</span>)<
     <p>Bütçe, model yılı, en çok km, marka ve yakıt tipine uymayan ilanlar elenir. Kalan ilan sayısı 20.000'i aşarsa sabit tohumla 20.000 ilan örneklenir; uygulama bunu ekranda bildirir.</p>
 
     <h2>Adım 2: AHP ile Ağırlıklar</h2>
-    <p>Kullanıcı dört ölçütü ikişer ikişer karşılaştırır: 4 ölçüt için 4·3/2 = 6 soru. Her cevap Saaty'nin 1–9 ölçeğindedir (1 = eşit, 9 = çok daha önemli). Cevaplardan ikili karşılaştırma matrisi kurulur, a<sub>ji</sub> = 1/a<sub>ij</sub>.</p>
+    <p>Kullanıcı beş ölçütü ikişer ikişer karşılaştırır: 5 ölçüt için 5·4/2 = 10 soru. Her cevap Saaty'nin 1–9 ölçeğindedir (1 = eşit, 9 = çok daha önemli). Cevaplardan ikili karşılaştırma matrisi kurulur, a<sub>ji</sub> = 1/a<sub>ij</sub>.</p>
     <p>Örnek: Fiyat, Km'den ve Yaş'tan 3 kat, Adil fiyat farkından 2 kat önemli; Adil fiyat farkı Km'den ve Yaş'tan 2 kat önemli; Km ile Yaş eşit.</p>
     <div class="table-wrap"><table>
       <tr><th></th><th>Fiyat</th><th>Km</th><th>Yaş</th><th>Adil fark</th><th>Ağırlık</th></tr>
@@ -476,7 +477,7 @@ v_ij = w_j · r_ij
 d⁺ = √(Σ (v_ij − v_j⁺)²)      d⁻ = √(Σ (v_ij − v_j⁻)²)
 <span class="cm"># 5. Yakınlık skoru (0–1, 1 = ideale en yakın)</span>
 C_i = d⁻ / (d⁺ + d⁻)</code></pre>
-    <p>Skoru en yüksek ilan önerilir, ilk 10 ilan tabloda listelenir. "Neden bu ilan?" bölümü önerilen ilanın her ölçütte adayların yüzde kaçından daha iyi olduğunu yazar. Dördüncü adımdaki "Yöntem adımları" bölümü bu beş adımın ara tablolarını gösterir.</p>
+    <p>Skoru en yüksek ilan önerilir. İlk 10 ilanın her biri açılan bir kartta gösterilir: neden o sırada olduğu, birinciden hangi ölçütte geride kaldığı ve sentetik ekspertiz özeti. "Neden bu ilan?" bölümü önerilen ilanın her ölçütte adayların yüzde kaçından daha iyi olduğunu yazar. Dördüncü adımdaki "Yöntem adımları" bölümü bu beş adımın ara tablolarını gösterir.</p>
 
     <h2>İki Koruma Kuralı</h2>
     <div class="info-card">
@@ -489,7 +490,7 @@ C_i = d⁻ / (d⁺ + d⁻)</code></pre>
     </div>
 
     <h2>Adım 4: Duyarlılık Analizi</h2>
-    <p>Her ölçütün ağırlığı sırayla −%20, −%10, +%10 ve +%20 değiştirilir, kalan ağırlık diğer ölçütlere eski oranlarıyla dağıtılır ve TOPSIS yeniden çalıştırılır: 4 ölçüt × 4 değişim = 16 senaryo. Önerilen ilan senaryoların çoğunda birinci kalıyorsa karar sağlamdır. Değişiyorsa uygulama hangi ölçütün ağırlığına duyarlı olduğunu söyler.</p>
+    <p>Her ölçütün ağırlığı sırayla −%20, −%10, +%10 ve +%20 değiştirilir, kalan ağırlık diğer ölçütlere eski oranlarıyla dağıtılır ve TOPSIS yeniden çalıştırılır: 5 ölçüt × 4 değişim = 20 senaryo. Önerilen ilan senaryoların çoğunda birinci kalıyorsa karar sağlamdır. Değişiyorsa uygulama hangi ölçütün ağırlığına duyarlı olduğunu söyler.</p>
 
     <h2>Kaynaklar</h2>
     <p>Saaty, T. L. (1980). <em>The Analytic Hierarchy Process</em>. McGraw-Hill.<br>

@@ -41,10 +41,10 @@ Karar bölümü de varsayılan olarak sade açılır: 2. adımda yalnızca hazı
 
 Uygulama iki bölümdür: "Hangi İlanı Almalıyım?" ve "Piyasa Analizleri". İlk bölüm çok ölçütlü karar verme yöntemiyle çalışır ve kullanıcıya tek bir ilan önerir. Ekranda her seferinde tek adım görünür, İleri ve Geri düğmeleriyle geçilir:
 
-1. **Kısıtlar.** Bütçe, model yılı, en çok km, marka ve yakıt tipine uymayan ilanlar elenir. Kalan ilan sayısı 20.000'i aşarsa sabit tohumla 20.000 ilan örneklenir.
-2. **Öncelikler (AHP).** Kullanıcı tek soruya cevap verir: hazır bir öncelik profili seçer (Dengeli, En ucuzu olsun, Az kullanılmış olsun, Kelepir olsun). Profil, dört ölçütün 6 ikili karşılaştırmasını (Saaty 1–9 ölçeği) doldurur; isteyen "Kendim ayarlayacağım" ile karşılaştırmaları elle yapar. İkili karşılaştırma matrisinin satırlarının geometrik ortalamasından ağırlıklar çıkar. Tutarlılık oranı (CR) hesaplanır, 0,10'u aşarsa kullanıcı uyarılır.
-3. **Öneri (TOPSIS).** Karar matrisi vektör normuyla normalize edilir, ağırlıklarla çarpılır, her ilanın ideal ve negatif ideal çözüme uzaklığı bulunur. Yakınlık skoru en yüksek ilan önerilir, ilk 10 ilan tabloda gösterilir.
-4. **Duyarlılık analizi.** Her ölçütün ağırlığı ±%10 ve ±%20 değiştirilip TOPSIS yeniden çalıştırılır (16 senaryo). Önerilen ilanın kaç senaryoda birinci kaldığı raporlanır.
+1. **Kısıtlar.** Bütçe, model yılı, en çok km, marka, model, kasa tipi, yakıt tipi ve dört çekere uymayan ilanlar elenir. Veride kasa sütunu ve SUV yoktur: kasa model adından ve paket adından çıkarılır, paket adında yazmıyorsa modelin en yaygın kasası varsayılır; dört çeker paket adından (xDrive, quattro, 4Matic, 4Motion) anlaşılır (`src/kasa.py`). Kalan ilan sayısı 20.000'i aşarsa sabit tohumla 20.000 ilan örneklenir.
+2. **Öncelikler (AHP).** Kullanıcı tek soruya cevap verir: hazır bir öncelik profili seçer (Dengeli, En ucuzu olsun, Az kullanılmış olsun, Kelepir olsun). Profil, beş ölçütün 10 ikili karşılaştırmasını (Saaty 1–9 ölçeği) doldurur; isteyen "Kendim ayarlayacağım" ile karşılaştırmaları elle yapar. İkili karşılaştırma matrisinin satırlarının geometrik ortalamasından ağırlıklar çıkar. Tutarlılık oranı (CR) hesaplanır, 0,10'u aşarsa kullanıcı uyarılır.
+3. **Öneri (TOPSIS).** Karar matrisi vektör normuyla normalize edilir, ağırlıklarla çarpılır, her ilanın ideal ve negatif ideal çözüme uzaklığı bulunur. Yakınlık skoru en yüksek ilan önerilir. İlk 10 ilanın her biri açılan bir kartta gösterilir: neden o sırada olduğu, birinciden hangi ölçütlerde geride kaldığı (ideale uzaklığa ölçüt katkıları) ve ekspertiz özeti.
+4. **Duyarlılık analizi.** Her ölçütün ağırlığı ±%10 ve ±%20 değiştirilip TOPSIS yeniden çalıştırılır (20 senaryo). Önerilen ilanın kaç senaryoda birinci kaldığı raporlanır.
 
 | Ölçüt | Yön | Açıklama |
 |---|---|---|
@@ -52,10 +52,22 @@ Uygulama iki bölümdür: "Hangi İlanı Almalıyım?" ve "Piyasa Analizleri". �
 | Km | Maliyet | Aracın kilometresi |
 | Yaş | Maliyet | Referans yılı − model yılı |
 | Adil fiyat farkı | Fayda (yüksek iyi) | (model tahmini − ilan fiyatı) / model tahmini |
+| Hasar | Maliyet | Sentetik ekspertizden 0–1 hasar puanı: parça puanları ve tramerin bugünkü karşılığı |
 
 Adil fiyat farkı, LightGBM modelinin tahmin ettiği piyasa değerine dayanır; fiyat tahmini modeli karar matrisinin bir sütununu besler.
 
 İki koruma kuralı vardır. Fiyatı tahmini piyasa değerinin %25'inden fazla altında olan ilanlar şüpheli sayılıp elenir (muhtemel hatalı fiyat). Adil fiyat farkı %15'te doyar; bunun üstündeki fark ek puan getirmez, aksi halde TOPSIS her zaman en riskli ilanı öne çıkarır.
+
+### Hasar ölçütü ve sentetik ekspertiz
+
+Veri setinde hasar bilgisi yoktur. `src/hasar.py` her ilana kurallı, tohumlu (42) bir **sentetik** ekspertiz üretir ve `data/processed/ekspertiz_sentetik.csv` dosyasına yazar (`python src/hasar.py`); uygulama bu dosyayı ilan sırasıyla eşler. Bu bilgiler gerçek değildir, ders projesi için üretilmiştir.
+
+- 13 dış parça (kaput, tavan, çamurluklar, kapılar, bagaj kapağı, tamponlar) için durum: orijinal, lokal boyalı, boyalı, değişen. Yapısal işlemler: şase, direk, göğüs sacı, podye, havuz sacı, marşpiyel.
+- Kaza (tramer kaydı) olasılığı yaş ve km ile artar. Kazanın bölgesi ve şiddeti etkilenen parçaları belirler; ağır kazada yapısal işlem çıkabilir. Kazadan bağımsız küçük boyalar da üretilir. İlan başına ortalama yaklaşık 1,2 boyalı ve 0,3 değişen parça (tamponlar dahil) çıkar; hedef Daştan (2016) ilan örneklemidir (~1,1 boyalı, ~0,2 değişen).
+- Tramer tutarı önce bugünkü parayla (ilan fiyatına oranla) üretilir, sonra kaza yılının parasına geri çevrilir. Kaza en erken 2005'tedir (2005'te paradan altı sıfır atıldı).
+- Para çevirme: TCMB'nin yayımladığı yıllık TÜFE değişimleri (Aralık-Aralık, 2005–2025). Kaza yılın ortasında varsayılır. Örnek: 2008'deki 30.000 TL bugün ≈ 689.000 TL, 2015'teki 30.000 TL ≈ 408.000 TL.
+- Parça puanları (değişen): kaput 6; tavan, şase, direk 5; arka çamurluk, göğüs sacı, podye 4; havuz sacı, ön çamurluk 3; kapılar, bagaj kapağı, marşpiyel 2; plastik tamponlar 0. Boyalı yarım, lokal boyalı çeyrek sayılır. Ölçek alıcı algısına göredir; resmi sigorta değer kaybı tablosuyla karşılaştırma `reports/hasar_parca_arastirmasi.md` içindedir.
+- Hasar puanı = 0,6 × min(parça puanı / 15, 1) + 0,4 × min(tramerin bugünkü karşılığı / piyasa değeri / 0,30, 1).
 
 Kod `src/karar.py` içindedir (Streamlit'e bağımlı değildir), testleri `tests/test_karar.py` içindedir. Uygulamadaki "Yöntem adımları" bölümü ikili karşılaştırma matrisini, normalize ve ağırlıklı matrisleri, ideal çözümleri ve uzaklıkları adım adım gösterir.
 
@@ -134,10 +146,10 @@ reports/     veri_kaynagi.md · temizleme_kararlari.md · tez_plani.md
 
 - Tek zaman kesiti (Aralık 2025) — canlı veri akışı yok
 - Fiyatlar ilan fiyatıdır; gerçekleşen satışı yansıtmayabilir
-- Hasar/boya geçmişi, vites tipi ve ilan tarihi modelde yer almıyor
+- Hasar/boya geçmişi fiyat tahmini modelinde yer almıyor; karar sekmesindeki hasar bilgisi sentetiktir ve ilan fiyatından bağımsız üretilmiştir (gerçekte hasarlı araç ucuz satılır). Vites tipi ve ilan tarihi de yok
 - Yakıt tipi `variant` metninden türetilmiş; ~%26 ilanda belirlenemedi
 - Kilometre 300.000'de kırpılmış
-- Karar sekmesi dört ölçütle çalışır; hasar kaydı gibi veride olmayan ölçütler karara giremez
+- Hasar puanındaki parça puanları ve tavan değerleri varsayımdır; sonuçlar bu varsayımlara bağlıdır
 - Öneri ilan verisinin kesit tarihine aittir; ilanların hâlâ yayında olduğu anlamına gelmez
 
 ---

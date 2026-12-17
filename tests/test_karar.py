@@ -2,9 +2,23 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from karar import (ADIL_FARK_DOYUM, SUPHELI_ESIK, aday_konumu, adaylari_filtrele, adaylari_filtrele_sayili,
-                   agirlik_kaydir, ahp_agirliklar, ahp_matris, duyarlilik, karar_matrisi, topsis)
+from hasar import DIS_PARCALAR, YAPISAL
 
+from karar import (ADIL_FARK_DOYUM, SUPHELI_ESIK, aday_konumu, adaylari_filtrele, adaylari_filtrele_sayili,
+                   agirlik_kaydir, ahp_agirliklar, ahp_matris, birinciyle_fark, duyarlilik, karar_matrisi, topsis,
+                   uzaklik_katkilari, KRITERLER, RI, YONLER)
+
+
+
+def _eks(a):
+    """Testteki adaylara hasarsız (boyasız, tramersiz) sentetik ekspertiz sütunları ekler."""
+    for p in DIS_PARCALAR:
+        a[p] = "O"
+    for p in YAPISAL:
+        a[p] = 0
+    a["tramer_yil"] = 0
+    a["tramer_tutar"] = 0
+    return a
 
 def test_esit_karsilastirma_esit_agirlik():
     r = ahp_agirliklar(ahp_matris({}, 4))
@@ -23,7 +37,7 @@ def test_tutarli_matris_agirligi_geri_verir():
 
 def test_tutarsiz_matris_yuksek_cr():
     # 1>2 (9), 2>3 (9), ama 3>1 (9): döngüsel tercih
-    A = ahp_matris({(0, 1): 9, (1, 2): 9, (0, 2): 1/9, (0, 3): 1, (1, 3): 1, (2, 3): 1})
+    A = ahp_matris({(0, 1): 9, (1, 2): 9, (0, 2): 1/9, (0, 3): 1, (1, 3): 1, (2, 3): 1}, 4)
     assert ahp_agirliklar(A)["cr"] > 0.10
 
 
@@ -80,8 +94,8 @@ def test_filtre_ornekleme_sinir():
 
 def test_karar_matrisi_supheli_eler():
     a = pd.DataFrame({"price": [300_000, 900_000], "km": [1, 2], "yas": [5, 6], "tahmin": [1_000_000, 1_000_000]})
-    df, X = karar_matrisi(a)
-    assert len(df) == 1 and X.shape == (1, 4)
+    df, X = karar_matrisi(_eks(a))
+    assert len(df) == 1 and X.shape == (1, 5)
     assert df["adil_fark"].iloc[0] == pytest.approx(0.1)
 
 
@@ -95,14 +109,14 @@ def test_topsis_sutun_normu_tum_adaylar_uzerinden():
 def test_supheli_esik_yuzde_25():
     assert SUPHELI_ESIK == 0.25
     a = pd.DataFrame({"price": [740_000, 760_000], "km": [1, 2], "yas": [5, 6], "tahmin": [1_000_000, 1_000_000]})
-    df, _ = karar_matrisi(a)  # 0.26 elenir, 0.24 kalır
+    df, _ = karar_matrisi(_eks(a))  # 0.26 elenir, 0.24 kalır
     assert list(df["price"]) == [760_000]
 
 
 def test_adil_fark_doyum_noktasinda_kirpilir():
     assert ADIL_FARK_DOYUM == 0.15
     a = pd.DataFrame({"price": [800_000, 900_000], "km": [1, 2], "yas": [5, 6], "tahmin": [1_000_000, 1_000_000]})
-    df, X = karar_matrisi(a)
+    df, X = karar_matrisi(_eks(a))
     assert list(df["adil_fark"].round(2)) == [0.20, 0.10]  # tabloda gerçek değer kalır
     assert np.allclose(X[:, 3], [0.15, 0.10])               # karar matrisinde %15'de doyar
 
@@ -161,3 +175,47 @@ def test_agirlik_kaydir_bir_ustune_cikmaz():
 def test_aday_konumu_esitlik_gecmek_sayilmaz():
     X = np.array([[100.0], [100.0], [200.0]])
     assert np.allclose(aday_konumu(X, 0, [-1]), [0.5])  # eşit olanı geçmez, pahalı olanı geçer
+
+
+def test_ri_tablosu_on_olcute_kadar():
+    assert RI[5] == 1.12 and RI[6] == 1.24 and RI[10] == 1.49
+
+
+def test_karar_matrisi_hasar_sutunu():
+    a = _eks(pd.DataFrame({"price": [900_000, 900_000], "km": [1, 1], "yas": [5, 5],
+                           "tahmin": [1_000_000, 1_000_000]}))
+    a.loc[1, "kaput"] = "D"
+    df, X = karar_matrisi(a)
+    assert X[0, KRITERLER.index("Hasar")] == 0 and X[1, KRITERLER.index("Hasar")] > 0
+
+
+def test_topsis_diger_her_sey_esitken_hasarli_geride():
+    a = _eks(pd.DataFrame({"price": [900_000, 900_000, 800_000], "km": [50_000, 50_000, 90_000],
+                           "yas": [5, 5, 8], "tahmin": [1_000_000, 1_000_000, 900_000]}))
+    a.loc[0, "sase"] = 1
+    df, X = karar_matrisi(a)
+    skor = topsis(X, np.full(5, 0.2), YONLER)["skor"]
+    assert skor[1] > skor[0]
+
+
+def test_birinciyle_fark_kaybedilen_kriteri_bulur():
+    X = np.array([[1.0, 1.0], [1.0, 5.0]])  # 2. aday yalnız 2. kriterde kötü (ikisi de maliyet)
+    t = topsis(X, [0.5, 0.5], [-1, -1])
+    fark = birinciyle_fark(t, 1, 0)
+    assert fark[1] > 0 and fark[0] == pytest.approx(0)
+    assert np.allclose(uzaklik_katkilari(t).sum(axis=1), t["d_arti"] ** 2)
+
+
+def test_filtre_model_yalniz_secilen_markayi_daraltir():
+    df = pd.DataFrame({"brand": ["bmw", "bmw", "audi"], "model": ["5", "3", "a4"], "price": [1] * 3,
+                       "year": [2015] * 3, "km": [1] * 3, "yakit_tipi": ["Dizel"] * 3})
+    out, _ = adaylari_filtrele_sayili(df, 10, ["bmw", "audi"], 2000, 2025, 10, [], modeller=["bmw/5"])
+    assert sorted(out["model"]) == ["5", "a4"]  # BMW'de yalnız 5, Audi'de hepsi
+
+
+def test_filtre_kasa_ve_dort_ceker():
+    df = pd.DataFrame({"brand": ["bmw"] * 3, "model": ["5"] * 3, "price": [1] * 3, "year": [2015] * 3,
+                       "km": [1] * 3, "yakit_tipi": ["Dizel"] * 3,
+                       "kasa": ["Sedan", "Station wagon", "Sedan"], "dort_ceker": [True, False, False]})
+    out, _ = adaylari_filtrele_sayili(df, 10, [], 2000, 2025, 10, [], kasalar=["Sedan"], dort_ceker=True)
+    assert len(out) == 1 and out["dort_ceker"].iloc[0]

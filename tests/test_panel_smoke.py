@@ -106,7 +106,7 @@ def test_ileri_geri_girdileri_korur():
     assert not at.exception
     assert at.session_state["k0_butce"] == 800_000
     assert at.session_state["k0_ahp_0_1"] == "5 kat Fiyat önemli"
-    assert any("Fiyat %" in c.value and "Fiyat %25" not in c.value for c in at.caption)
+    assert any("Fiyat %" in c.value and "Fiyat %20" not in c.value for c in at.caption)
     at.button(key="k0_geri").click().run()
     assert at.session_state["k0_adim"] == 2
     assert at.select_slider(key="k0_ahp_0_1").value == "5 kat Fiyat önemli"
@@ -147,3 +147,38 @@ def test_sade_gorunum_zor_kismi_gizler(monkeypatch):
     assert len(at.dataframe) == 0
     kutular = [b.value for b in at.success] + [b.value for b in at.info]
     assert any("deneme" in k for k in kutular)
+
+
+def test_her_profil_tutarli():
+    at = _ac(2)
+    for profil in ["Dengeli", "En ucuzu olsun", "Az kullanılmış olsun", "Kelepir olsun"]:
+        at.radio(key="k0_profil").set_value(profil).run()
+        assert not at.exception
+        assert any("tutarlı" in s.value for s in at.success), profil
+
+
+def test_alttaki_ilanlarin_nedeni_ve_ekspertiz_gorunur():
+    at = _ac(3)
+    assert not at.exception
+    metin = " ".join(m.value for m in at.markdown)
+    assert "Sıralamadaki diğer ilanlar" in metin
+    assert "Neden 1. değil?" in metin and "Neden 2. sırada?" in metin
+    assert "Ekspertiz" in metin and "sentetik" in metin
+    assert any(e.label.startswith("2. ") for e in at.expander)
+
+
+def test_model_kasa_ve_dort_ceker_filtresi():
+    at = _ac(1)
+    at.number_input(key="k0_butce").set_value(10_000_000).run()
+    at.multiselect(key="k0_marka").set_value(["bmw"]).run()
+    secenekler = at.multiselect(key="k0_model").options
+    assert "5 Serisi" in " ".join(secenekler) and not any("Audi" in s for s in secenekler)
+    at.multiselect(key="k0_model").set_value(["bmw/5"]).run()
+    at.checkbox(key="k0_4x4").check().run()
+    assert not at.exception
+    assert any("ilan var" in i.value for i in at.info)
+    at.button(key="k0_ileri").click().run()
+    at.button(key="k0_ileri").click().run()
+    assert not at.exception
+    kart = " ".join(m.value for m in at.markdown if "oneri-ad" in m.value)
+    assert "BMW 5 Serisi" in kart

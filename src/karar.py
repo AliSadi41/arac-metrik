@@ -7,14 +7,17 @@ numpy + pandas; Streamlit'e bağımlı değildir.
 import numpy as np
 import pandas as pd
 
-KRITERLER = ["Fiyat", "Km", "Yaş", "Adil fiyat farkı"]
-YONLER = [-1, -1, -1, 1]  # -1: maliyet (düşük iyi), +1: fayda (yüksek iyi)
+from hasar import hasar_puani
+
+KRITERLER = ["Fiyat", "Km", "Yaş", "Adil fiyat farkı", "Hasar"]
+YONLER = [-1, -1, -1, 1, -1]  # -1: maliyet (düşük iyi), +1: fayda (yüksek iyi)
+ADIL = KRITERLER.index("Adil fiyat farkı")
 
 # Saaty rastgele tutarlılık indeksi (n -> RI)
-RI = {1: 0.0, 2: 0.0, 3: 0.58, 4: 0.90, 5: 1.12}
+RI = {1: 0.0, 2: 0.0, 3: 0.58, 4: 0.90, 5: 1.12, 6: 1.24, 7: 1.32, 8: 1.41, 9: 1.45, 10: 1.49}
 
 
-def ahp_matris(cevaplar, n=4):
+def ahp_matris(cevaplar, n=len(KRITERLER)):
     """İkili karşılaştırma matrisi. cevaplar: {(i, j): a_ij} (i<j, Saaty 1/9..9).
     Diyagonal 1, a_ji = 1/a_ij; verilmeyen çiftler 1 (eşit)."""
     A = np.ones((n, n))
@@ -32,7 +35,7 @@ def ahp_agirliklar(A):
     w = g / g.sum()
     lambda_max = float(np.mean((A @ w) / w))
     ci = (lambda_max - n) / (n - 1) if n > 1 else 0.0
-    ri = RI.get(n, 1.12)
+    ri = RI[n]
     cr = max(ci / ri, 0.0) if ri > 0 else 0.0
     return {"agirlik": w, "lambda_max": lambda_max, "ci": float(ci), "cr": float(cr)}
 
@@ -68,14 +71,25 @@ SUPHELI_ESIK = 0.25
 ADIL_FARK_DOYUM = 0.15
 
 
-def adaylari_filtrele_sayili(df, butce, markalar, yil_min, yil_max, km_max, yakitlar, n_max=N_MAX):
+def adaylari_filtrele_sayili(df, butce, markalar, yil_min, yil_max, km_max, yakitlar, n_max=N_MAX,
+                             modeller=(), kasalar=(), dort_ceker=False):
     """Kullanıcı kısıtlarına uyan ilanlar ve örneklemeden önceki sayıları: (adaylar, n_toplam).
-    Boş markalar/yakitlar = filtre yok. Sonuç n_max'ı aşarsa sabit tohumla örneklenir."""
+    Boş markalar/yakitlar/modeller/kasalar = filtre yok. modeller "marka/model" anahtarlarıdır;
+    model seçilen markada yalnız o modeller, model seçilmeyen markada bütün modeller kalır.
+    Sonuç n_max'ı aşarsa sabit tohumla örneklenir."""
     m = (df["price"] <= butce) & df["year"].between(yil_min, yil_max) & (df["km"] <= km_max)
     if markalar:
         m &= df["brand"].isin(markalar)
+    if modeller:
+        secili_markalar = {k.split("/", 1)[0] for k in modeller}
+        anahtar = df["brand"] + "/" + df["model"]
+        m &= ~df["brand"].isin(secili_markalar) | anahtar.isin(modeller)
     if yakitlar:
         m &= df["yakit_tipi"].isin(yakitlar)
+    if kasalar:
+        m &= df["kasa"].isin(kasalar)
+    if dort_ceker:
+        m &= df["dort_ceker"].astype(bool)
     out = df[m]
     n_toplam = len(out)
     if n_toplam > n_max:
@@ -89,14 +103,16 @@ def adaylari_filtrele(df, butce, markalar, yil_min, yil_max, km_max, yakitlar, n
 
 
 def karar_matrisi(adaylar):
-    """Adil fiyat farkını (tahmin-fiyat)/tahmin ekler, SUPHELI_ESIK üstü şüpheli ilanları atar.
-    Döner: (df, X); X sütunları KRITERLER sırasında: price, km, yas, adil_fark.
+    """Adil fiyat farkını (tahmin-fiyat)/tahmin ve hasar puanını ekler, SUPHELI_ESIK üstü
+    şüpheli ilanları atar. adaylar sentetik ekspertiz sütunlarını (hasar.py) içermelidir.
+    Döner: (df, X); X sütunları KRITERLER sırasında: price, km, yas, adil_fark, hasar.
     df'te gerçek adil_fark kalır; X'te adil fark ADIL_FARK_DOYUM'da kırpılır."""
     df = adaylar.copy()
     df["adil_fark"] = (df["tahmin"] - df["price"]) / df["tahmin"]
     df = df[df["adil_fark"] <= SUPHELI_ESIK].reset_index(drop=True)
-    X = df[["price", "km", "yas", "adil_fark"]].to_numpy(dtype=float)
-    X[:, 3] = np.minimum(X[:, 3], ADIL_FARK_DOYUM)
+    df["hasar"] = hasar_puani(df, df["tahmin"].to_numpy()) if len(df) else 0.0
+    X = df[["price", "km", "yas", "adil_fark", "hasar"]].to_numpy(dtype=float)
+    X[:, ADIL] = np.minimum(X[:, ADIL], ADIL_FARK_DOYUM)
     return df, X
 
 
@@ -146,3 +162,15 @@ def aday_konumu(X, idx, yonler):
     x = X[idx]
     daha_iyi = np.where(yon > 0, X < x, X > x)  # bu aday hangi satırlardan iyi
     return daha_iyi.sum(axis=0) / (n - 1)
+
+
+def uzaklik_katkilari(t):
+    """TOPSIS sonucundan her adayın ideale uzaklığına (d⁺²) her kriterin katkısı: (aday, kriter)."""
+    return (t["agirlikli"] - t["ideal"]) ** 2
+
+
+def birinciyle_fark(t, idx, birinci):
+    """idx. adayın birinciye göre her kriterde ideale ne kadar fazla uzak olduğu (pozitif: geride).
+    En büyük pozitif değer, adayın birinciye en çok kaybettiği kriterdir."""
+    k = uzaklik_katkilari(t)
+    return k[idx] - k[birinci]

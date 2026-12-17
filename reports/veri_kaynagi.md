@@ -29,5 +29,5 @@
 - **İlan fiyatı:** `price` satıcının istediği fiyattır, gerçekleşen satış fiyatı değildir.
 - **İkincil veri:** Veri bu çalışmada toplanmamıştır; üçüncü bir kişinin Kaggle'a yüklediği veridir. Toplama sürecini ve tamlığını doğrulayamıyoruz.
 - **Yasal not:** CC0 etiketi yükleyene aittir; verinin kaynağı sahibinden.com olduğundan sitenin kullanım şartları ve veri tabanı hakları ayrıca geçerli olabilir. Bu nedenle ham veri bu depoda **paylaşılmaz**; akademik analiz amacıyla kullanılır. Model ticari bir ürüne bağlanacaksa bu konu yeniden değerlendirilmelidir.
-- **Eksik değişkenler:** Hasar/boya kaydı, vites, yakıt tipi ve ilan tarihi sütunları yoktur. Yakıt tipi `variant` metninden türetilmiştir (bkz. `temizleme_kararlari.md`, madde 9).
+- **Eksik değişkenler:** Hasar/boya kaydı, vites, yakıt tipi ve ilan tarihi sütunları yoktur. Karar sekmesindeki ekspertiz bilgisi `src/hasar.py` ile üretilmiş **sentetik** veridir (`data/processed/ekspertiz_sentetik.csv`). Para çevirmede kullanılan yıllık TÜFE değişimleri TCMB "Tüketici Fiyatları" sayfasından (TÜİK verisi) 16 Aralık 2026'da alındı. Yakıt tipi `variant` metninden türetilmiştir (bkz. `temizleme_kararlari.md`, madde 9).
 - **km kırpılması:** `km` değerleri 300.000'de kırpılmış görünmektedir.

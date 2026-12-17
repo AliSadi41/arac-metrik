@@ -15,12 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from ozellikler import (KM_CAP, REFERANS_YILI, ham_girdiden, lgbm_girdisi,  # noqa: E402
                         model_ozellikleri)
-from karar import (ADIL_FARK_DOYUM, KRITERLER, N_MAX, SUPHELI_ESIK, YONLER, aday_konumu,  # noqa: E402
-                   adaylari_filtrele_sayili, ahp_agirliklar, ahp_matris, duyarlilik,
+from karar import (ADIL, ADIL_FARK_DOYUM, KRITERLER, N_MAX, SUPHELI_ESIK, YONLER, aday_konumu,  # noqa: E402
+                   adaylari_filtrele_sayili, ahp_agirliklar, ahp_matris, birinciyle_fark, duyarlilik,
                    karar_matrisi, topsis)
+from hasar import ekspertiz_kisa, ekspertiz_ozeti  # noqa: E402
+from kasa import KASALAR, dort_ceker_sutunu, kasa_sutunu  # noqa: E402
 
 MODELS = ROOT / "models"
 DATA   = ROOT / "data" / "processed" / "arac_temiz_v3.csv"
+EKSPERTIZ = ROOT / "data" / "processed" / "ekspertiz_sentetik.csv"  # src/hasar.py üretir
 
 # ── görünen adlar ────────────────────────────────────────────────────────────
 MARKA_AD = {"bmw": "BMW", "mini": "MINI", "seat": "SEAT", "citroen": "Citroën",
@@ -108,6 +111,14 @@ def yukle_veri():
         return None
     df = pd.read_csv(DATA, dtype={"model": str, "variant": str}, encoding="utf-8")
     df["yas"] = REFERANS_YILI - df["year"]
+    # Sentetik ekspertiz: ilan sırasıyla eşlenir (her ilana bir kez, filtrelemeden önce).
+    eks = pd.read_csv(EKSPERTIZ)
+    if len(eks) != len(df):
+        raise ValueError(f"Ekspertiz satır sayısı ({len(eks)}) veriyle ({len(df)}) uyuşmuyor; "
+                         "python src/hasar.py ile yeniden üretin.")
+    df = pd.concat([df, eks], axis=1)
+    df["kasa"] = kasa_sutunu(df)              # model + paket adından (src/kasa.py)
+    df["dort_ceker"] = dort_ceker_sutunu(df)
     return df
 
 
@@ -402,10 +413,12 @@ ADIMLAR = [
 
 @st.cache_data(show_spinner="Adaylar değerlendiriliyor…", max_entries=32)
 def karar_adaylari(_veri, _lgbm, _kategoriler, _ozellikler,
-                   butce, markalar, yil_min, yil_max, km_max, yakitlar):
+                   butce, markalar, yil_min, yil_max, km_max, yakitlar, modeller=(), kasalar=(),
+                   dort_ceker=False):
     """(adaylar, filtreye uyan toplam ilan sayısı); adaylar modelin piyasa değeri tahminini (tahmin, TL) içerir."""
     ad, n_toplam = adaylari_filtrele_sayili(_veri, butce, list(markalar), yil_min, yil_max,
-                                            km_max, list(yakitlar))
+                                            km_max, list(yakitlar), modeller=list(modeller),
+                                            kasalar=list(kasalar), dort_ceker=dort_ceker)
     if ad.empty:
         return ad, n_toplam
     ad = model_ozellikleri(ad)
@@ -432,20 +445,23 @@ def ahp_secenekleri(i, j):
 
 
 KENDIM = "Kendim ayarlayacağım"
-# Hazır öncelik profilleri: her biri 6 ikili karşılaştırmayı doldurur (çift -> kaydırıcı etiketi).
+# Hazır öncelik profilleri: her biri 10 ikili karşılaştırmayı doldurur (çift -> kaydırıcı etiketi).
 # Belirtilmeyen çiftler "Eşit" kalır. Ağırlıklar bu cevaplardan AHP ile hesaplanır.
 PROFILLER = {
-    "Dengeli": ("Dört ölçüt eşit önemde.", {}),
+    "Dengeli": ("Beş ölçüt eşit önemde.", {}),
     "En ucuzu olsun": ("Fiyat öne çıkar.", {
         (0, 1): "5 kat Fiyat önemli", (0, 2): "5 kat Fiyat önemli", (0, 3): "3 kat Fiyat önemli",
-        (1, 3): "2 kat Adil fiyat farkı önemli", (2, 3): "2 kat Adil fiyat farkı önemli"}),
+        (1, 3): "2 kat Adil fiyat farkı önemli", (2, 3): "2 kat Adil fiyat farkı önemli",
+        (0, 4): "3 kat Fiyat önemli", (1, 4): "2 kat Hasar önemli", (2, 4): "2 kat Hasar önemli"}),
     "Az kullanılmış olsun": ("Km ve yaş öne çıkar.", {
         (0, 1): "4 kat Km önemli", (0, 2): "2 kat Yaş önemli", (1, 2): "2 kat Km önemli",
-        (1, 3): "4 kat Km önemli", (2, 3): "2 kat Yaş önemli"}),
+        (1, 3): "4 kat Km önemli", (2, 3): "2 kat Yaş önemli",
+        (0, 4): "2 kat Hasar önemli", (1, 4): "2 kat Km önemli", (3, 4): "2 kat Hasar önemli"}),
     "Kelepir olsun": ("Piyasa değerinin altında olması öne çıkar.", {
         (0, 1): "2 kat Fiyat önemli", (0, 2): "2 kat Fiyat önemli",
         (0, 3): "3 kat Adil fiyat farkı önemli", (1, 3): "5 kat Adil fiyat farkı önemli",
-        (2, 3): "5 kat Adil fiyat farkı önemli"}),
+        (2, 3): "5 kat Adil fiyat farkı önemli",
+        (1, 4): "2 kat Hasar önemli", (2, 4): "2 kat Hasar önemli", (3, 4): "2 kat Adil fiyat farkı önemli"}),
 }
 
 
@@ -511,7 +527,7 @@ def karar_sihirbazi():
     y_min, y_max = int(veri["year"].min()), int(veri["year"].max())
     varsayilan = {"k0_adim": 1, "k0_butce": 1_000_000, "k0_marka": [],
                   "k0_yil": (max(y_min, y_max - 9), y_max), "k0_km": 150_000, "k0_yakit": [],
-                  "k0_profil": "Dengeli"}
+                  "k0_profil": "Dengeli", "k0_model": [], "k0_kasa": [], "k0_4x4": False}
     varsayilan.update({f"k0_ahp_{i}_{j}": "Eşit" for i, j in CIFTLER})
     for k, v in varsayilan.items():
         ss.setdefault(k, v)
@@ -540,16 +556,37 @@ def karar_sihirbazi():
                 st.multiselect("Marka (boş = hepsi)", sorted(veri["brand"].unique(), key=marka_ad),
                                format_func=marka_ad, placeholder="Bütün markalar", key="k0_marka")
             with c5:
+                # Model seçenekleri seçilen markalardan gelir; marka kaldırılınca o markanın modelleri düşer.
+                markalar_secili = ss["k0_marka"] or sorted(veri["brand"].unique(), key=marka_ad)
+                model_secenek = sorted(
+                    {f"{b}/{m}" for b, m in veri[veri["brand"].isin(markalar_secili)][["brand", "model"]]
+                     .drop_duplicates().itertuples(index=False)},
+                    key=lambda k: (marka_ad(k.split("/", 1)[0]), model_ad(*k.split("/", 1))))
+                ss["k0_model"] = [k for k in ss["k0_model"] if k in model_secenek]
+                st.multiselect("Model (boş = markanın bütün modelleri)", model_secenek,
+                               format_func=lambda k: f"{marka_ad(k.split('/', 1)[0])} {model_ad(*k.split('/', 1))}",
+                               placeholder="Bütün modeller", key="k0_model")
+            c6, c7, c8 = st.columns([1.2, 1.2, 0.8], vertical_alignment="bottom")
+            with c6:
+                st.multiselect("Kasa tipi (boş = hepsi)", KASALAR, placeholder="Bütün kasalar", key="k0_kasa")
+            with c7:
                 st.multiselect("Yakıt (boş = hepsi)", sorted(veri["yakit_tipi"].unique()),
                                placeholder="Bütün yakıt tipleri", key="k0_yakit")
+            with c8:
+                st.checkbox("Yalnız dört çeker (4x4)", key="k0_4x4",
+                            help="Paket adında xDrive, quattro, 4Matic, 4Motion geçen ilanlar.")
+            st.caption("Kasa tipi ilanda yazmıyorsa modelin en yaygın kasası varsayılır (örneğin Egea sedan). "
+                       "Veri setinde SUV ve arazi aracı yok; dört çeker yalnız paket adından anlaşılır.")
 
         butce = int(ss["k0_butce"])
         k0_markalar, k0_yakit = tuple(ss["k0_marka"]), tuple(ss["k0_yakit"])
         k0_yil, k0_km = tuple(ss["k0_yil"]), int(ss["k0_km"])
+        k0_model, k0_kasa, k0_4x4 = tuple(ss["k0_model"]), tuple(ss["k0_kasa"]), bool(ss["k0_4x4"])
 
         if adim == 1:
             _, n_uyan = adaylari_filtrele_sayili(veri, butce, list(k0_markalar), k0_yil[0], k0_yil[1],
-                                                 k0_km, list(k0_yakit))
+                                                 k0_km, list(k0_yakit), modeller=list(k0_model),
+                                                 kasalar=list(k0_kasa), dort_ceker=k0_4x4)
             if n_uyan == 0:
                 st.warning(UYARI_BOS)
             else:
@@ -564,19 +601,23 @@ def karar_sihirbazi():
             st.radio("Senin için ne önemli?", list(PROFILLER) + ([] if SADE_KARAR else [KENDIM]),
                      key="k0_profil",
                      captions=[v[0] for v in PROFILLER.values()]
-                              + ([] if SADE_KARAR else ["6 karşılaştırmayı elle yap."]),
+                              + ([] if SADE_KARAR else [f"{len(CIFTLER)} karşılaştırmayı elle yap."]),
                      on_change=_profil_uygula)
             with st.expander("Ölçütler ne anlama geliyor?"):
                 st.markdown(
-                    "İlanlar dört ölçüte göre karşılaştırılır:\n"
+                    "İlanlar beş ölçüte göre karşılaştırılır:\n"
                     "- **Fiyat**: ilan fiyatı. Düşük olan iyidir.\n"
                     "- **Km**: aracın kilometresi. Düşük olan iyidir.\n"
                     "- **Yaş**: aracın yaşı. Düşük olan iyidir.\n"
                     "- **Adil fiyat farkı**: ilan, modelin tahmin ettiği piyasa değerinin yüzde kaç altında. "
-                    "Yüksek olan iyidir. Örnek: piyasa değeri 1.000.000 TL, ilan 900.000 TL ise fark %10.")
+                    "Yüksek olan iyidir. Örnek: piyasa değeri 1.000.000 TL, ilan 900.000 TL ise fark %10.\n"
+                    "- **Hasar**: ekspertizdeki değişen ve boyalı parçalar ile tramer kaydı. Düşük olan iyidir. "
+                    "Kaput (en ağır), tavan, şase ve direk ağır sayılır; plastik tamponun değişmesi puan "
+                    "düşürmez. Tramer tutarı kaza yılından bugünün parasına enflasyonla çevrilir. "
+                    "*Ekspertiz bilgileri sentetiktir: ders projesi için kurallı olarak üretildi.*")
         if adim == 2 and not SADE_KARAR:
             with st.expander("İkili karşılaştırmalar (AHP)", expanded=ss["k0_profil"] == KENDIM):
-                st.caption("Seçtiğin profil bu 6 karşılaştırmayı doldurdu; istersen elle değiştir. "
+                st.caption(f"Seçtiğin profil bu {len(CIFTLER)} karşılaştırmayı doldurdu; istersen elle değiştir. "
                            "Kaydırıcıyı daha önemli bulduğun ölçüte doğru çek: ortası \"Eşit\", "
                            "uçlar \"9 kat önemli\".")
                 for n, (i, j) in enumerate(CIFTLER, start=1):
@@ -623,7 +664,8 @@ def karar_sihirbazi():
         # ── Adım 3 ve 4: TOPSIS ve duyarlılık ───────────────────────────────
         if adim >= 3:
             adaylar, n_toplam = karar_adaylari(veri, lgbm_model, meta["kategoriler"], meta["ozellikler"],
-                                               butce, k0_markalar, k0_yil[0], k0_yil[1], k0_km, k0_yakit)
+                                               butce, k0_markalar, k0_yil[0], k0_yil[1], k0_km, k0_yakit,
+                                               k0_model, k0_kasa, k0_4x4)
             kdf, X = (None, None) if adaylar.empty else karar_matrisi(adaylar)
             if adaylar.empty:
                 st.warning(UYARI_BOS)
@@ -671,43 +713,88 @@ def karar_sihirbazi():
                           "tooltip": "1'e yaklaştıkça ideal ilana yakın"}),
                     ])
 
-                    # Neden bu ilan? — her kriterde en iyi ilanın adaylar arasındaki yeri
+                    # Neden bu ilan? — her kriterde ilanın adaylar arasındaki yeri
                     X_gercek = X.copy()
-                    X_gercek[:, 3] = kdf["adil_fark"].to_numpy()  # açıklamada doyumsuz gerçek değer
-                    konum = aday_konumu(X_gercek, ilk[0], YONLER)
-                    af = en["adil_fark"] * 100
-                    af_metin = (f"piyasa değerinin %{abs(af):.0f} {'altında' if af >= 0 else 'üstünde'}")
-                    aciklama = {
-                        "Fiyat": (f"{_tl_tam(en['price'])}", "daha ucuz"),
-                        "Km": (f"{int(en['km']):,} km".replace(",", "."), "daha az km'li"),
-                        "Yaş": ((f"{int(en['yas'])} yaşında" if int(en['yas']) > 0 else "bu yılın modeli"), "daha yeni"),
-                        "Adil fiyat farkı": (af_metin, "daha avantajlı"),
-                    }
-                    satirlar = []
-                    for k in np.argsort(-w, kind="stable"):
-                        ad = KRITERLER[k]
-                        deger, kiyas = aciklama[ad]
-                        agirlik_notu = "" if SADE_KARAR else f" (ağırlık %{w[k] * 100:.0f})"
-                        satirlar.append(f"- **{ad}**{agirlik_notu}: {deger} · "
-                                        f"adayların %{konum[k] * 100:.0f} kadarından {kiyas}")
+                    X_gercek[:, ADIL] = kdf["adil_fark"].to_numpy()  # açıklamada doyumsuz gerçek değer
+
+                    def deger_metni(r, ad):
+                        af = r["adil_fark"] * 100
+                        return {
+                            "Fiyat": _tl_tam(r["price"]),
+                            "Km": f"{_binlik(r['km'])} km",
+                            "Yaş": f"{int(r['yas'])} yaşında" if int(r["yas"]) > 0 else "bu yılın modeli",
+                            "Adil fiyat farkı": f"piyasa değerinin %{abs(af):.0f} {'altında' if af >= 0 else 'üstünde'}",
+                            "Hasar": ekspertiz_kisa(r),
+                        }[ad]
+
+                    KIYAS = {"Fiyat": "daha ucuz", "Km": "daha az km'li", "Yaş": "daha yeni",
+                             "Adil fiyat farkı": "daha avantajlı", "Hasar": "daha az hasarlı"}
+
+                    def neden_satirlari(r, idx):
+                        konum = aday_konumu(X_gercek, idx, YONLER)
+                        satirlar = []
+                        for k in np.argsort(-w, kind="stable"):
+                            ad = KRITERLER[k]
+                            agirlik_notu = "" if SADE_KARAR else f" (ağırlık %{w[k] * 100:.0f})"
+                            if ad == "Hasar" and r["hasar"] == 0:  # eşitlik çok: "daha az" yanıltır
+                                satirlar.append(f"- **{ad}**{agirlik_notu}: hasarsız · adayların "
+                                                f"%{konum[k] * 100:.0f} kadarında boya, değişen ya da tramer var")
+                                continue
+                            satirlar.append(f"- **{ad}**{agirlik_notu}: {deger_metni(r, ad)} · "
+                                            f"adayların %{konum[k] * 100:.0f} kadarından {KIYAS[ad]}")
+                        return satirlar
+
+                    def puan_metni(r):
+                        return (f"Uygunluk puanı {r['skor'] * 100:.0f} / 100" if SADE_KARAR
+                                else f"TOPSIS skoru {r['skor']:.3f}")
+
                     st.markdown("**Neden bu ilan?** Önceliklerine göre (en önemliden başlayarak):\n"
-                                + "\n".join(satirlar))
+                                + "\n".join(neden_satirlari(en, ilk[0])))
+                    st.markdown(f"**Ekspertiz** <small>(sentetik)</small>: {ekspertiz_ozeti(en)}",
+                                unsafe_allow_html=True)
+
+                    if len(ilk) > 1:
+                        st.markdown("**Sıralamadaki diğer ilanlar** · nedenini görmek için ilana tıkla")
+                    for sira_no, idx in enumerate(ilk[1:], start=2):
+                        r = kdf.iloc[idx]
+                        baslik = (f"{sira_no}. {arac_adi(r)} ({int(r['year'])}) · {_tl_tam(r['price'])} · "
+                                  f"{_binlik(r['km'])} km · {ekspertiz_kisa(r)}")
+                        with st.expander(baslik):
+                            fark = birinciyle_fark(t, idx, ilk[0])
+                            geride = [k for k in np.argsort(-fark, kind="stable") if fark[k] > 1e-12][:2]
+                            onde = [k for k in np.argsort(fark, kind="stable") if fark[k] < -1e-12][:2]
+                            if geride:
+                                st.markdown("**Neden 1. değil?** Birinci ilandan en çok şurada geride kalıyor: "
+                                            + "; ".join(f"**{KRITERLER[k]}** ({deger_metni(r, KRITERLER[k])}, "
+                                                        f"1. ilanda {deger_metni(en, KRITERLER[k])})"
+                                                        for k in geride) + ".")
+                            if onde:
+                                st.markdown("Buna karşılık birinciden iyi olduğu yer: "
+                                            + "; ".join(f"**{KRITERLER[k]}** ({deger_metni(r, KRITERLER[k])})"
+                                                        for k in onde) + ".")
+                            st.markdown(f"**Neden {sira_no}. sırada?** {puan_metni(r)}. "
+                                        "Önceliklerine göre:\n" + "\n".join(neden_satirlari(r, idx)))
+                            st.markdown(f"**Ekspertiz** <small>(sentetik)</small>: {ekspertiz_ozeti(r)}",
+                                        unsafe_allow_html=True)
 
                     top = kdf.iloc[ilk].copy()
                     top["Araç"] = [arac_adi(r) for _, r in top.iterrows()]
-                    with st.expander(f"Sıralamadaki ilk {len(top)} ilan"):
+                    with st.expander(f"Tablo olarak: ilk {len(top)} ilan"):
                         tablo = pd.DataFrame({
                             "Araç": top["Araç"], "Yıl": top["year"].astype(int), "Km": top["km"].astype(int),
                             "Şehir": top["city"], "Fiyat": top["price"].map(_tl_tam),
                             "Piyasa değeri": top["tahmin"].map(tl),
-                            "Adil fark %": (top["adil_fark"] * 100).round(1), "Skor": top["skor"].round(3),
+                            "Adil fark %": (top["adil_fark"] * 100).round(1),
+                            "Ekspertiz (sentetik)": [ekspertiz_kisa(r) for _, r in top.iterrows()],
+                            "Hasar puanı": top["hasar"].round(2), "Skor": top["skor"].round(3),
                             "Not": np.where(top["adil_fark"] > ADIL_FARK_DOYUM, "⚠ kontrol et", ""),
                         })
                         tablo.index = range(1, len(tablo) + 1)
                         st.dataframe(tablo, use_container_width=True)
                         st.caption(f"Piyasa değerinin altında olmak en fazla %{ADIL_FARK_DOYUM * 100:.0f} seviyesine "
                                    "kadar puan getirir (doyum noktası); bunun üstündeki ilanlar ⚠ ile işaretlenir. "
-                                   "Bu ilanları satın almadan önce ayrıca kontrol edin.")
+                                   "Bu ilanları satın almadan önce ayrıca kontrol edin. Hasar puanı 0 (hasarsız) "
+                                   "ile 1 arasıdır.")
 
                     notlar = []
                     if n_toplam > N_MAX:
@@ -806,7 +893,7 @@ def karar_sihirbazi():
                             st.dataframe(pd.DataFrame(t["agirlikli"][ilk], index=ad_idx, columns=KRITERLER).round(4),
                                          use_container_width=True)
                         st.markdown("**5) İdeal (A⁺) ve negatif ideal (A⁻) çözüm**")
-                        st.caption("Maliyet kriterlerinde (Fiyat, Km, Yaş) A⁺ = en küçük, "
+                        st.caption("Maliyet kriterlerinde (Fiyat, Km, Yaş, Hasar) A⁺ = en küçük, "
                                    "fayda kriterinde (Adil fiyat farkı) A⁺ = en büyük değer.")
                         st.dataframe(pd.DataFrame([t["ideal"], t["negatif_ideal"]], index=["A⁺", "A⁻"],
                                                   columns=KRITERLER).round(4), use_container_width=True)

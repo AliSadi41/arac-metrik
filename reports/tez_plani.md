@@ -26,11 +26,11 @@
 - Yorumlama: SHAP
 - Ölçüm: MAE, RMSE, R² (log ve TL cinsinden)
 - Çok ölçütlü karar verme (`src/karar.py`):
-  - Ölçütler: Fiyat, Km, Yaş (maliyet) ve Adil fiyat farkı (fayda). Adil fiyat farkı = (model tahmini − ilan fiyatı) / model tahmini.
-  - AHP (Saaty, 1980): 6 ikili karşılaştırma, satır geometrik ortalamasıyla ağırlık, tutarlılık oranı (CR ≤ 0,10).
+  - Ölçütler: Fiyat, Km, Yaş, Hasar (maliyet) ve Adil fiyat farkı (fayda). Adil fiyat farkı = (model tahmini − ilan fiyatı) / model tahmini. Hasar: sentetik ekspertizden 0–1 puan (`src/hasar.py`).
+  - AHP (Saaty, 1980): 10 ikili karşılaştırma, satır geometrik ortalamasıyla ağırlık, tutarlılık oranı (CR ≤ 0,10).
   - TOPSIS (Hwang ve Yoon, 1981): vektör normalizasyonu, ideal ve negatif ideal çözüme uzaklık, yakınlık skoru.
   - Koruma kuralları: piyasa değerinin %25'inden fazla altındaki ilanlar elenir; adil fiyat farkı %15'te doyar.
-  - Duyarlılık analizi: her ölçütün ağırlığı ±%10 ve ±%20 değiştirilir (16 senaryo), birinci ilanın değişip değişmediğine bakılır.
+  - Duyarlılık analizi: her ölçütün ağırlığı ±%10 ve ±%20 değiştirilir (20 senaryo), birinci ilanın değişip değişmediğine bakılır.
 
 ## 5. Bulgular
 Test kümesi 50.191 ilan (rastgele %20 ayrım). Kaynak: `model_sonuclari.csv`.
