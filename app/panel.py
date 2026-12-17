@@ -339,7 +339,7 @@ with tab_nasil:
       <div class="nc-adim"><div class="nc-no">1 · VERİ</div><div class="nc-ad">250.955 ilan</div>
         <div class="nc-metin">Aralık 2025 ikinci el otomobil ilanları temizlenip tek tabloya alındı.</div></div>
       <div class="nc-adim"><div class="nc-no">2 · FİYAT MODELİ</div><div class="nc-ad">LightGBM</div>
-        <div class="nc-metin">Marka, model, yıl, km, yakıt, vites, şehre bakıp ilanın piyasa değerini tahmin eder
+        <div class="nc-metin">Marka, model, paket, yaş, km, motor hacmi, yakıt, renk ve şehre bakıp ilanın piyasa değerini tahmin eder
         (R² 0,97, ortanca hata %5,9).</div></div>
       <div class="nc-adim"><div class="nc-no">3 · FİLTRE</div><div class="nc-ad">Kısıtların</div>
         <div class="nc-metin">Bütçe, yıl, km, marka dışı ilanlar ve fiyatı şüpheli derecede düşük olanlar elenir.</div></div>
