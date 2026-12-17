@@ -27,7 +27,7 @@ def _uyarilar(at):
 def test_panel_hatasiz_acilir():
     at = _ac()
     assert not at.exception
-    assert len(at.tabs) == 4  # 2 üst bölüm + gösterilen 2 analiz sekmesi
+    assert len(at.tabs) == 5  # 3 üst bölüm + gösterilen 2 analiz sekmesi
 
 
 def test_her_adim_hatasiz_acilir():
@@ -82,7 +82,7 @@ def test_az_aday_uyarisi_ama_sonuc_gosterilir():
 def test_neden_bu_ilan_ve_duyarlilik_gosterilir():
     at = _ac(3)
     assert not at.exception
-    assert any("Neden bu ilan?" in m.value for m in at.markdown)
+    assert any("NEDEN BU İLAN" in m.value for m in at.markdown)
     at = _ac(4)
     assert not at.exception
     assert any("duyarlılık analizi" in m.value for m in at.markdown)
@@ -141,7 +141,7 @@ def test_sade_gorunum_zor_kismi_gizler(monkeypatch):
     at = _ac(3)
     assert not at.exception
     assert not any("Ağırlıkların" in c.value for c in at.caption)
-    assert any("Neden bu ilan?" in m.value and "ağırlık" not in m.value for m in at.markdown)
+    assert any("NEDEN BU İLAN" in m.value and "ağırlık %" not in m.value for m in at.markdown)
     at = _ac(4)
     assert not at.exception
     assert len(at.dataframe) == 0
@@ -161,7 +161,8 @@ def test_alttaki_ilanlarin_nedeni_ve_ekspertiz_gorunur():
     at = _ac(3)
     assert not at.exception
     metin = " ".join(m.value for m in at.markdown)
-    assert "Sıralamadaki diğer ilanlar" in metin
+    assert any("SIRADAKİLER" in m.value for m in at.markdown)
+    assert "Neden 1. değil?" in metin
     assert "Neden 1. değil?" in metin and "Neden 2. sırada?" in metin
     assert "Ekspertiz" in metin and "sentetik" in metin
     assert any(e.label.startswith("2. ") for e in at.expander)
@@ -180,13 +181,13 @@ def test_model_kasa_ve_dort_ceker_filtresi():
     at.button(key="k0_ileri").click().run()
     at.button(key="k0_ileri").click().run()
     assert not at.exception
-    kart = " ".join(h.proto.body for h in at.get("html") if "ek-kagit" in h.proto.body)
+    kart = " ".join(m.value for m in at.markdown if "ek-kagit" in m.value)
     assert "BMW 5 Serisi" in kart
 
 
 def test_oneri_ekspertiz_kagidi():
     at = _ac(3)
     assert not at.exception
-    kart = " ".join(h.proto.body for h in at.get("html") if "ek-kagit" in h.proto.body)
+    kart = " ".join(m.value for m in at.markdown if "ek-kagit" in m.value)
     assert "EKSPERTİZ" in kart and "<svg" in kart and "TRAMER" in kart
     assert kart.count("<rect") >= 13  # 13 dış parça şemada

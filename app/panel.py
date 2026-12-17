@@ -19,7 +19,7 @@ from karar import (ADIL, ADIL_FARK_DOYUM, KRITERLER, N_MAX, SUPHELI_ESIK, YONLER
                    adaylari_filtrele_sayili, ahp_agirliklar, ahp_matris, birinciyle_fark, duyarlilik,
                    karar_matrisi, topsis)
 from hasar import ekspertiz_kisa, ekspertiz_ozeti  # noqa: E402
-from ekspertiz_karti import kart_html as ekspertiz_kart_html  # noqa: E402
+from ekspertiz_karti import kart_html as ekspertiz_kart_html, sema_svg  # noqa: E402
 from kasa import KASALAR, dort_ceker_sutunu, kasa_sutunu  # noqa: E402
 
 MODELS = ROOT / "models"
@@ -262,33 +262,58 @@ st.html("""<style>
   .stButton > button { border-radius: 4px !important; font-weight: 600 !important; }
   .stButton > button[kind="primary"] { background: #1D3B8B !important; border-color: #1D3B8B !important; }
   :focus-visible { outline: 2px solid #1D3B8B !important; outline-offset: 2px; }
+  /* ── Başlık şeridi ── */
+  .ust-serit { display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap;
+    border-bottom: 3px solid #1D3B8B; padding: .2rem 0 .7rem; margin-bottom: .4rem; }
+  .ust-sol { display:flex; align-items:center; gap:.6rem; }
+  .ust-ad { font: 700 1.45rem 'IBM Plex Sans Condensed', sans-serif; color:#1D3B8B; line-height:1; }
+  .ust-alt { font-size:.82rem; color:#5B6577; margin-top:.2rem; }
+  .ust-sag { font: 500 .7rem/1.5 'IBM Plex Mono', monospace; color:#5B6577; text-align:right; letter-spacing:.02em; }
+  @media (max-width: 640px) { .ust-sag { text-align:left; } }
+  /* ── Neden bu ilan ── */
+  .nb { background:#fff; border:1px solid #CBD3DD; border-radius:4px; padding:1rem 1.1rem; margin:.6rem 0; }
+  .nb-bas, .sk-bas, .nc-bas { font: 600 .72rem 'IBM Plex Mono', monospace; color:#1D3B8B; letter-spacing:.1em; margin-bottom:.6rem; }
+  .nb-satir { display:grid; grid-template-columns: 7.5rem 1fr; gap:.2rem .8rem; padding:.45rem 0; border-top:1px dashed #E1E6EC; }
+  .nb-satir:first-of-type { border-top:0; }
+  .nb-ad { font-weight:700; color:#111827; font-size:.92rem; }
+  .nb-deger { color:#111827; font-size:.92rem; }
+  .nb-yer { font-size:.76rem; color:#5B6577; }
+  .nb-cubuk { height:4px; background:#E1E6EC; border-radius:2px; margin-top:.3rem; max-width:16rem; }
+  .nb-cubuk > i { display:block; height:100%; background:#1D3B8B; border-radius:2px; }
+  /* ── Sıradakiler ── */
+  .sk { display:grid; grid-template-columns: repeat(3, 1fr); gap:.6rem; margin:.4rem 0 .8rem; }
+  @media (max-width: 760px) { .sk { grid-template-columns: repeat(2, 1fr); } }
+  .sk-kart { background:#fff; border:1px solid #CBD3DD; border-radius:4px; padding:.6rem; display:flex; gap:.6rem; }
+  .sk-kart svg { flex-shrink:0; }
+  .sk-no { font: 700 .95rem 'IBM Plex Sans Condensed', sans-serif; color:#111827; line-height:1.15; }
+  .sk-fiyat { font: 700 .85rem 'IBM Plex Mono', monospace; color:#111827; margin-top:.25rem; }
+  .sk-km { font-size:.74rem; color:#5B6577; }
+  .sk-hasar { font-size:.74rem; font-weight:600; margin-top:.25rem; color:#2E8B57; }
+  .sk-hasar.var { color:#B45309; }
+  .sk-puan { font: 600 .7rem 'IBM Plex Mono', monospace; color:#1D3B8B; margin-top:.2rem; }
+  /* ── Nasıl çalışır ── */
+  .nc-akis { display:grid; grid-template-columns: repeat(5, 1fr); gap:.5rem; margin:.4rem 0 1rem; }
+  @media (max-width: 760px) { .nc-akis { grid-template-columns: 1fr; } }
+  .nc-adim { background:#fff; border:1px solid #CBD3DD; border-top:4px solid #1D3B8B; border-radius:4px; padding:.6rem .7rem; }
+  .nc-no { font: 600 .68rem 'IBM Plex Mono', monospace; color:#1D3B8B; letter-spacing:.08em; }
+  .nc-ad { font-weight:700; color:#111827; margin:.15rem 0 .2rem; }
+  .nc-metin { font-size:.8rem; color:#5B6577; line-height:1.45; }
 </style>""")
 
-# ── Hero banner ───────────────────────────────────────────────────────────────
+# ── Başlık şeridi (ekspertiz kağıdı üst bilgisi) ───────────────────────────────
 st.markdown("""
-<div class="araçmetrik-hero">
-  <h1>
-    <svg width="54" height="38" viewBox="0 0 54 38" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
-      <!-- O: circle ring -->
-      <circle cx="13" cy="15" r="11" stroke="#1D3B8B" stroke-width="2.8"/>
-      <!-- P: stem + bump (geometric paths, no font dependency) -->
-      <path d="M27 4 L27 26" stroke="#111827" stroke-width="2.8" stroke-linecap="round"/>
-      <path d="M27 4 A8 8 0 0 1 27 20" stroke="#111827" stroke-width="2.8" stroke-linecap="round" fill="none"/>
-      <!-- Trend line with arrow -->
-      <path d="M2 33 L13 33 L19 28 L25 33 L35 26 L47 20" stroke="#1D3B8B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M44 17 L47 20 L44 23" stroke="#1D3B8B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<div class="ust-serit">
+  <div class="ust-sol">
+    <svg width="40" height="28" viewBox="0 0 54 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="13" cy="15" r="11" stroke="#1D3B8B" stroke-width="3"/>
+      <path d="M27 4 L27 26" stroke="#111827" stroke-width="3" stroke-linecap="round"/>
+      <path d="M27 4 A8 8 0 0 1 27 20" stroke="#111827" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <path d="M2 33 L13 33 L19 28 L25 33 L35 26 L47 20" stroke="#1D3B8B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
-    OtoPuls
-  </h1>
-  <p>Türkiye ikinci el otomobil piyasasını yapay zeka ile analiz et, hangi ilanı alacağına karar ver.<br>
-     Karar desteği (AHP + TOPSIS) · Fiyat tahmini · Piyasa analizi</p>
-  <div class="badges">
-    <span class="badge">250.955 ilan</span>
-    <span class="badge">R² = 0.97</span>
-    <span class="badge">Ortanca hata %5.9</span>
-    <span class="badge">LightGBM</span>
-    <span class="badge">Aralık 2025</span>
+    <div><div class="ust-ad">OtoPuls</div>
+      <div class="ust-alt">İkinci el araç alırken hangi ilanın sana uygun olduğunu bulur</div></div>
   </div>
+  <div class="ust-sag">250.955 ilan · Aralık 2025<br>Fiyat modeli R² 0,97 · ortanca hata %5,9</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -296,7 +321,7 @@ lgbm_model, meta, katalog, eksik_dosyalar = yukle_model()
 veri = yukle_veri()
 
 # Üstte iki bölüm: karar desteği ve piyasa analizleri (altı analiz sekmesi ikincinin içinde).
-tab0, ust_analiz = st.tabs(["🎯 Hangi İlanı Almalıyım?", "📊 Piyasa Analizleri"])
+tab0, ust_analiz, tab_nasil = st.tabs(["🎯 Hangi İlanı Almalıyım?", "📊 Piyasa Analizleri", "⚙️ Nasıl Çalışır?"])
 ANALIZ_ADLARI = ["🔍 Fiyat Tahmini", "📉 Değer Kaybı", "💡 Fırsat Dedektörü",
                  "📊 Genel Bakış", "🏆 En İyi Fırsatlar", "🔄 Karşılaştırma"]
 # Sade görünüm: yalnızca karar desteğini açıklayan iki analiz gösterilir (fiyat modeli ve veri).
@@ -306,6 +331,53 @@ GOSTERILEN_ANALIZLER = ANALIZ_ADLARI if TUM_ANALIZLER else ["🔍 Fiyat Tahmini"
 with ust_analiz:
     _sekmeler = dict(zip(GOSTERILEN_ANALIZLER, st.tabs(GOSTERILEN_ANALIZLER)))
 tab1, tab2, tab3, tab4, tab5, tab6 = (_sekmeler.get(ad) for ad in ANALIZ_ADLARI)
+
+# ── Nasıl çalışır? Altyapının kısa anlatımı ve küçük, canlı hesaplanan bir örnek ──
+with tab_nasil:
+    st.markdown("#### Sistem nasıl çalışır?")
+    st.html("""<div class="nc-akis">
+      <div class="nc-adim"><div class="nc-no">1 · VERİ</div><div class="nc-ad">250.955 ilan</div>
+        <div class="nc-metin">Aralık 2025 ikinci el otomobil ilanları temizlenip tek tabloya alındı.</div></div>
+      <div class="nc-adim"><div class="nc-no">2 · FİYAT MODELİ</div><div class="nc-ad">LightGBM</div>
+        <div class="nc-metin">Marka, model, yıl, km, yakıt, vites, şehre bakıp ilanın piyasa değerini tahmin eder
+        (R² 0,97, ortanca hata %5,9).</div></div>
+      <div class="nc-adim"><div class="nc-no">3 · FİLTRE</div><div class="nc-ad">Kısıtların</div>
+        <div class="nc-metin">Bütçe, yıl, km, marka dışı ilanlar ve fiyatı şüpheli derecede düşük olanlar elenir.</div></div>
+      <div class="nc-adim"><div class="nc-no">4 · AHP</div><div class="nc-ad">Önceliklerin</div>
+        <div class="nc-metin">"Fiyat km'den 3 kat önemli" gibi cevaplar beş ölçütün ağırlığına çevrilir.</div></div>
+      <div class="nc-adim"><div class="nc-no">5 · TOPSIS</div><div class="nc-ad">Sıralama</div>
+        <div class="nc-metin">Her ilan en iyi ve en kötü hayali ilana uzaklığına göre 0-100 puan alır.</div></div>
+    </div>""")
+
+    st.markdown("##### Kısa örnek: 1.000.000 TL bütçe, Dengeli öncelik")
+    _ornek = pd.DataFrame({
+        "İlan": ["A · Egea 2024", "B · Clio 2019", "C · Corolla 2022"],
+        "Fiyat": [760_000, 640_000, 990_000],
+        "Km": [17_000, 98_000, 45_000],
+        "Yaş": [1, 6, 3],
+        "Piyasa değeri (model)": [950_000, 655_000, 1_000_000],
+        "Hasar puanı": [0.0, 0.35, 0.10],
+    })
+    _ornek["Adil fiyat farkı"] = ((_ornek["Piyasa değeri (model)"] - _ornek["Fiyat"])
+                                  / _ornek["Piyasa değeri (model)"])
+    _Xo = np.column_stack([_ornek["Fiyat"], _ornek["Km"], _ornek["Yaş"],
+                           np.minimum(_ornek["Adil fiyat farkı"], ADIL_FARK_DOYUM), _ornek["Hasar puanı"]])
+    _wo = np.full(len(KRITERLER), 1 / len(KRITERLER))
+    _ornek["Puan"] = (topsis(_Xo, _wo, YONLER)["skor"] * 100).round(0).astype(int)
+    _goster = _ornek.assign(
+        Fiyat=_ornek["Fiyat"].map(_tl_ornek := (lambda x: f"{x:,.0f} TL".replace(",", "."))),
+        Km=_ornek["Km"].map(lambda x: f"{x:,.0f}".replace(",", ".")),
+        **{"Hasar puanı": _ornek["Hasar puanı"].map(lambda x: f"{x:.2f}")},
+        **{"Piyasa değeri (model)": _ornek["Piyasa değeri (model)"].map(_tl_ornek),
+           "Adil fiyat farkı": (_ornek["Adil fiyat farkı"] * 100).map(lambda x: f"%{x:.0f} ucuz")},
+    ).sort_values("Puan", ascending=False).set_index("İlan")
+    st.table(_goster)
+    st.markdown(
+        "- **Fiyat modeli** A'nın piyasa değerini 950.000 TL buldu; ilan 760.000 TL, yani %20 ucuz.\n"
+        "- **AHP**: Dengeli seçildi, beş ölçütün her biri %20 ağırlık aldı.\n"
+        "- **TOPSIS**: A hem az km'li hem yeni hem hasarsız; en iyi hayali ilana en yakın o. "
+        "B en ucuzu ama 98.000 km ve boyalı, C ise bütçenin sınırında.\n"
+        "- Gerçek sistem aynı hesabı filtreye uyan binlerce ilan üzerinde yapar.")
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -337,6 +409,11 @@ def karar_adaylari(_veri, _lgbm, _kategoriler, _ozellikler,
     ad = model_ozellikleri(ad)
     ad["tahmin"] = np.exp(_lgbm.predict(lgbm_girdisi(ad, _kategoriler, _ozellikler)))
     return ad, n_toplam
+
+
+def html_svgli(icerik):
+    """st.html SVG'yi siler (DOMPurify html profili); şemalı bloklar markdown ile basılır."""
+    st.markdown(" ".join(icerik.split("\n")), unsafe_allow_html=True)
 
 
 def _tl_tam(x): return f"{x:,.0f} TL".replace(",", ".")
@@ -609,7 +686,7 @@ def karar_sihirbazi():
                     if not SADE_KARAR:
                         st.caption("Ağırlıkların: " + " · ".join(
                             f"{ad} %{w[k] * 100:.0f}" for k, ad in enumerate(KRITERLER)))
-                    st.html(ekspertiz_kart_html(
+                    html_svgli(ekspertiz_kart_html(
                         en, f"{arac_adi(en)} ({int(en['year'])})", f"{_binlik(en['km'])} km · {en['city']}",
                         f"{len(kdf):,}".replace(",", "."), float(en["price"]), round(float(en["tahmin"]), -3),
                         float(en["adil_fark"]),
@@ -651,14 +728,41 @@ def karar_sihirbazi():
                         return (f"Uygunluk puanı {r['skor'] * 100:.0f} / 100" if SADE_KARAR
                                 else f"TOPSIS skoru {r['skor']:.3f}")
 
-                    st.markdown("**Neden bu ilan?** Önceliklerine göre (en önemliden başlayarak):\n"
-                                + "\n".join(neden_satirlari(en, ilk[0])))
+                    # Neden bu ilan? — ekspertiz kağıdının ikinci yaprağı: kriter, değer, adaylar arasındaki yeri
+                    _konum = aday_konumu(X_gercek, ilk[0], YONLER)
+                    _nb = []
+                    for k in np.argsort(-w, kind="stable"):
+                        ad = KRITERLER[k]
+                        yuzde = _konum[k] * 100
+                        if ad == "Hasar" and en["hasar"] == 0:
+                            yer = f"adayların %{yuzde:.0f} kadarında boya, değişen ya da tramer var"
+                        else:
+                            yer = f"adayların %{yuzde:.0f} kadarından {KIYAS[ad]}"
+                        ag = "" if SADE_KARAR else f" · ağırlık %{w[k] * 100:.0f}"
+                        _nb.append(f'<div class="nb-satir"><div class="nb-ad">{ad.replace("Adil fiyat farkı", "Adil fiyat")}</div>'
+                                   f'<div><div class="nb-deger">{deger_metni(en, ad)}</div>'
+                                   f'<div class="nb-yer">{yer}{ag}</div>'
+                                   f'<div class="nb-cubuk"><i style="width:{yuzde:.0f}%"></i></div></div></div>')
+                    html_svgli('<div class="nb"><div class="nb-bas">NEDEN BU İLAN · ÖNCELİK SIRASIYLA</div>'
+                            + "".join(_nb) + "</div>")
                     if en["tramer_yil"] >= 2005 or ekspertiz_kisa(en) != "hasarsız":
                         st.markdown(f"**Ekspertiz** <small>(sentetik)</small>: {ekspertiz_ozeti(en)}",
                                     unsafe_allow_html=True)
 
                     if len(ilk) > 1:
-                        st.markdown("**Sıralamadaki diğer ilanlar** · nedenini görmek için ilana tıkla")
+                        _kartlar = []
+                        for sira_no, idx in enumerate(ilk[1:7], start=2):
+                            r = kdf.iloc[idx]
+                            hk = ekspertiz_kisa(r)
+                            _kartlar.append(
+                                f'<div class="sk-kart">{sema_svg(r, 0.26)}<div>'
+                                f'<div class="sk-no">{sira_no}. {marka_ad(r["brand"])} {model_ad(r["brand"], r["model"])} {int(r["year"])}</div>'
+                                f'<div class="sk-fiyat">{_tl_tam(r["price"])}</div>'
+                                f'<div class="sk-km">{_binlik(r["km"])} km · {r["city"]}</div>'
+                                f'<div class="sk-hasar{"" if hk == "hasarsız" else " var"}">{hk}</div>'
+                                f'<div class="sk-puan">{r["skor"] * 100:.1f} / 100</div></div></div>')
+                        html_svgli('<div class="sk-bas">SIRADAKİLER</div><div class="sk">' + "".join(_kartlar) + "</div>")
+                        st.markdown("**Neden 1. değil?** Ayrıntı için ilana tıkla")
                     for sira_no, idx in enumerate(ilk[1:], start=2):
                         r = kdf.iloc[idx]
                         baslik = (f"{sira_no}. {arac_adi(r)} ({int(r['year'])}) · {_tl_tam(r['price'])} · "
