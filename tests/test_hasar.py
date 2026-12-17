@@ -115,3 +115,16 @@ def test_ozetler():
     oz = ekspertiz_ozeti(eks.iloc[1])
     assert "Değişen: Motor kaputu" in oz and "Şase" in oz and "2008'de 30.000 TL" in oz
     assert "Tramer kaydı yok" in ekspertiz_ozeti(eks.iloc[0])
+
+
+def test_ekspertiz_karti_parca_renkleri():
+    from ekspertiz_karti import RENK, kart_html, sema_svg
+    r = {c: "O" for c in ["kaput", "tavan", "sol_on_camurluk", "sag_on_camurluk", "sol_on_kapi", "sag_on_kapi",
+                          "sol_arka_kapi", "sag_arka_kapi", "sol_arka_camurluk", "sag_arka_camurluk", "bagaj",
+                          "on_tampon", "arka_tampon"]}
+    r.update({c: 0 for c in ["sase", "direk", "gogus", "podye", "havuz", "marspiyel"]})
+    r.update(kaput="D", tramer_yil=2015, tramer_tutar=30_000)
+    svg = sema_svg(r)
+    assert svg.count(RENK["D"]) == 1 and "Motor kaputu: değişen" in svg
+    html = kart_html(r, "Fiat Egea (2024)", "17.000 km", "100", 760_000, 950_000, 0.2, "95", 0.15)
+    assert "1 parçada işlem" in html and "TRAMER 2015" in html and "teyit et" in html

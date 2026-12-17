@@ -180,5 +180,13 @@ def test_model_kasa_ve_dort_ceker_filtresi():
     at.button(key="k0_ileri").click().run()
     at.button(key="k0_ileri").click().run()
     assert not at.exception
-    kart = " ".join(m.value for m in at.markdown if "oneri-ad" in m.value)
+    kart = " ".join(h.proto.body for h in at.get("html") if "ek-kagit" in h.proto.body)
     assert "BMW 5 Serisi" in kart
+
+
+def test_oneri_ekspertiz_kagidi():
+    at = _ac(3)
+    assert not at.exception
+    kart = " ".join(h.proto.body for h in at.get("html") if "ek-kagit" in h.proto.body)
+    assert "EKSPERTİZ" in kart and "<svg" in kart and "TRAMER" in kart
+    assert kart.count("<rect") >= 13  # 13 dış parça şemada

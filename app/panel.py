@@ -19,6 +19,7 @@ from karar import (ADIL, ADIL_FARK_DOYUM, KRITERLER, N_MAX, SUPHELI_ESIK, YONLER
                    adaylari_filtrele_sayili, ahp_agirliklar, ahp_matris, birinciyle_fark, duyarlilik,
                    karar_matrisi, topsis)
 from hasar import ekspertiz_kisa, ekspertiz_ozeti  # noqa: E402
+from ekspertiz_karti import kart_html as ekspertiz_kart_html  # noqa: E402
 from kasa import KASALAR, dort_ceker_sutunu, kasa_sutunu  # noqa: E402
 
 MODELS = ROOT / "models"
@@ -696,22 +697,12 @@ def karar_sihirbazi():
                     if not SADE_KARAR:
                         st.caption("Ağırlıkların: " + " · ".join(
                             f"{ad} %{w[k] * 100:.0f}" for k, ad in enumerate(KRITERLER)))
-                    st.markdown(
-                        '<div class="oneri-kart"><div class="oneri-etiket">Önceliklerine en uygun ilan</div>'
-                        f'<div class="oneri-ad">{arac_adi(en)} ({int(en["year"])})</div>'
-                        f'<div class="oneri-alt">{_binlik(en["km"])} km · {en["city"]}</div></div>',
-                        unsafe_allow_html=True)
-                    metric_row([
-                        {"label": "İlan fiyatı", "value": _tl_tam(en["price"])},
-                        {"label": "Tahmini piyasa değeri", "value": tl(en["tahmin"]),
-                         "delta": f"{en['adil_fark'] * 100:+.0f}% adil fark"
-                                  + (" · ⚠ kontrol et" if en["adil_fark"] > ADIL_FARK_DOYUM else ""),
-                         "delta_color": "off"},
-                        ({"label": "Uygunluk puanı", "value": f"{en['skor'] * 100:.0f} / 100",
-                          "tooltip": "100'e yaklaştıkça önceliklerine daha uygun"} if SADE_KARAR else
-                         {"label": "TOPSIS skoru", "value": f"{en['skor']:.3f}",
-                          "tooltip": "1'e yaklaştıkça ideal ilana yakın"}),
-                    ])
+                    st.html(ekspertiz_kart_html(
+                        en, f"{arac_adi(en)} ({int(en['year'])})", f"{_binlik(en['km'])} km · {en['city']}",
+                        f"{len(kdf):,}".replace(",", "."), float(en["price"]), round(float(en["tahmin"]), -3),
+                        float(en["adil_fark"]),
+                        (f"{en['skor'] * 100:.0f}<small>/ 100</small>" if SADE_KARAR else f"{en['skor']:.3f}"),
+                        ADIL_FARK_DOYUM))
 
                     # Neden bu ilan? — her kriterde ilanın adaylar arasındaki yeri
                     X_gercek = X.copy()
@@ -750,8 +741,9 @@ def karar_sihirbazi():
 
                     st.markdown("**Neden bu ilan?** Önceliklerine göre (en önemliden başlayarak):\n"
                                 + "\n".join(neden_satirlari(en, ilk[0])))
-                    st.markdown(f"**Ekspertiz** <small>(sentetik)</small>: {ekspertiz_ozeti(en)}",
-                                unsafe_allow_html=True)
+                    if en["tramer_yil"] >= 2005 or ekspertiz_kisa(en) != "hasarsız":
+                        st.markdown(f"**Ekspertiz** <small>(sentetik)</small>: {ekspertiz_ozeti(en)}",
+                                    unsafe_allow_html=True)
 
                     if len(ilk) > 1:
                         st.markdown("**Sıralamadaki diğer ilanlar** · nedenini görmek için ilana tıkla")
